@@ -62,7 +62,7 @@ export default function MapSection() {
           {[
             { Icon: MapPin, text: "Số 1B, Đường số 30, KP 27, P. An Khánh, TP.HCM" },
             { Icon: Mail, text: "info@gtsol.vn" },
-            { Icon: Phone, text: "033 764 2691" },
+            { Icon: Phone, text: "033 754 2691" },
           ].map(({ Icon, text }) => (
             <div
               key={text}

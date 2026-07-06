@@ -44,9 +44,9 @@ export default function Footer() {
                 <Mail size={14} className="text-green-400 flex-shrink-0" />
                 info@gtsol.vn
               </a>
-              <a href="tel:+840337642691" className="flex items-center gap-2.5 text-[13px] hover:text-amber-300 transition-colors">
+              <a href="tel:+840337542691" className="flex items-center gap-2.5 text-[13px] hover:text-amber-300 transition-colors">
                 <Phone size={14} className="text-green-400 flex-shrink-0" />
-                033 764 2691
+                033 754 2691
               </a>
               <div className="flex items-center gap-2.5 text-[13px]">
                 <MapPin size={14} className="text-green-400 flex-shrink-0" />

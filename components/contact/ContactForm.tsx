@@ -93,7 +93,7 @@ export default function ContactForm() {
               </a>
 
               <a
-                href="tel:+840337642691"
+                href="tel:+840337542691"
                 className="flex items-center gap-4 group"
               >
                 <div className="w-11 h-11 rounded-2xl bg-green-100 flex items-center justify-center flex-shrink-0 group-hover:bg-green-600 transition-colors [&_svg]:group-hover:text-white">
@@ -102,7 +102,7 @@ export default function ContactForm() {
                 <div>
                   <div className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold mb-0.5">Phone</div>
                   <div className="text-[14px] text-stone-700 group-hover:text-green-700 transition-colors font-medium">
-                    033 764 2691
+                    033 754 2691
                   </div>
                 </div>
               </a>
