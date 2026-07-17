@@ -133,10 +133,12 @@ export default function AdminPage() {
 
   const fetchProducts = async () => {
     try {
+      console.log("[Admin Polling] Fetching latest products...");
       const res = await fetch(`${API_BASE_URL}/products`);
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
+          console.log("[Admin Polling] Products list updated.");
           setProducts(data.data);
         }
       }
@@ -147,6 +149,7 @@ export default function AdminPage() {
 
   const fetchAnalytics = async () => {
     try {
+      console.log("[Admin Polling] Fetching latest analytics summary...");
       const res = await fetch(`${API_BASE_URL}/analytics/summary`, {
         method: "GET",
         credentials: "include"
@@ -154,6 +157,7 @@ export default function AdminPage() {
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
+          console.log("[Admin Polling] Analytics updated:", data.data);
           setAnalytics(data.data);
         }
       }

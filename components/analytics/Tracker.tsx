@@ -8,6 +8,7 @@ export default function Tracker() {
 
   // Track page views
   useEffect(() => {
+    console.log(`[Tracker] Page view detected: ${pathname}`);
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
     fetch(`${apiUrl}/analytics/track`, {
       method: "POST",
@@ -16,7 +17,9 @@ export default function Tracker() {
         type: "visit",
         page: pathname,
       }),
-    }).catch((err) => console.error("Error tracking view:", err));
+    })
+      .then(() => console.log(`[Tracker] Successfully sent page view for: ${pathname}`))
+      .catch((err) => console.error("Error tracking view:", err));
   }, [pathname]);
 
   // Track clicks on anything labeled for contact inquiries
