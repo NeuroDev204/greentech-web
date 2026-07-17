@@ -309,9 +309,12 @@ export default function AdminPage() {
     });
 
     const parsed = dates.map((date) => {
+      const [y, m, d] = date.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+
       const dayData = {
         date,
-        label: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        label: dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
         visit: 0,
         contact_click: 0,
         error: 0

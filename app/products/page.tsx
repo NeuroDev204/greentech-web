@@ -30,7 +30,7 @@ export default function ProductsPage() {
     const { t, lang } = useI18n();
     const [rawProducts, setRawProducts] = useState<RawProduct[]>([]);
     const [loading, setLoading] = useState(true);
-    const [active, setActive] = useState<Product | null>(null);
+    const [activeAbbr, setActiveAbbr] = useState<string | null>(null);
 
     useEffect(() => {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -59,6 +59,8 @@ export default function ProductsPage() {
         }));
     }, [rawProducts, lang]);
 
+    const activeProduct = products.find((p) => p.abbr === activeAbbr) || null;
+
     const removals = products.filter((p) => p.category === "removal");
     const coatings = products.filter((p) => p.category === "coating");
 
@@ -85,7 +87,7 @@ export default function ProductsPage() {
                             </h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                                 {removals.map((p) => (
-                                    <ProductCard key={p.abbr} product={p} onOpen={setActive} />
+                                    <ProductCard key={p.abbr} product={p} onOpen={setActiveAbbr} />
                                 ))}
                             </div>
                         </div>
@@ -97,7 +99,7 @@ export default function ProductsPage() {
                             </h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                                 {coatings.map((p) => (
-                                    <ProductCard key={p.abbr} product={p} onOpen={setActive} />
+                                    <ProductCard key={p.abbr} product={p} onOpen={setActiveAbbr} />
                                 ))}
                             </div>
                         </div>
@@ -105,17 +107,17 @@ export default function ProductsPage() {
                 )}
             </main>
             <Footer />
-            <ProductModal product={active} onClose={() => setActive(null)} />
+            <ProductModal product={activeProduct} onClose={() => setActiveAbbr(null)} />
         </div>
     );
 }
 
-function ProductCard({ product, onOpen }: { product: Product; onOpen: (p: Product) => void }) {
+function ProductCard({ product, onOpen }: { product: Product; onOpen: (abbr: string) => void }) {
     const { tags, badge, imgSrc, featured } = product;
 
     return (
         <button
-            onClick={() => onOpen(product)}
+            onClick={() => onOpen(product.abbr)}
             className={`group flex flex-col text-left rounded-[2rem] overflow-hidden bg-white hover:-translate-y-1.5 transition-all p-6 relative cursor-pointer shadow-sm ${
                 featured ? "ring-2 ring-green-500" : ""
             }`}
