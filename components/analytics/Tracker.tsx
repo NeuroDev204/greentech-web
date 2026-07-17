@@ -23,13 +23,20 @@ export default function Tracker() {
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
+      if (!target || !(target instanceof Element) || typeof target.closest !== "function") {
+        return;
+      }
       
+      // Resolve the closest interactive element (link or button) or target
+      const interactive = (target.closest("a, button") || target) as HTMLElement;
+      const text = (interactive.innerText || interactive.textContent || "").trim();
+
       // Look for a link element or inner text triggers
       const isContactTrigger =
-        target.closest("a[href='/contact']") ||
-        target.innerText?.toLowerCase().includes("inquiry") ||
-        target.innerText?.toLowerCase().includes("tư vấn") ||
-        target.innerText?.toLowerCase().includes("liên hệ");
+        interactive.closest("a[href='/contact']") ||
+        text.toLowerCase().includes("inquiry") ||
+        text.toLowerCase().includes("tư vấn") ||
+        text.toLowerCase().includes("liên hệ");
 
       if (isContactTrigger) {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -39,7 +46,7 @@ export default function Tracker() {
           body: JSON.stringify({
             type: "contact_click",
             page: pathname,
-            metadata: { text: target.innerText?.trim() || "" },
+            metadata: { text },
           }),
         }).catch((err) => console.error("Error tracking click:", err));
       }
