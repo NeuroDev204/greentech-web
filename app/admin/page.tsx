@@ -91,6 +91,18 @@ export default function AdminPage() {
     checkAuth();
   }, []);
 
+  // Real-time polling for analytics and products when authenticated (every 10 seconds)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const interval = setInterval(() => {
+      fetchAnalytics();
+      fetchProducts();
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [isAuthenticated]);
+
   const checkAuth = async () => {
     try {
       // Fetching analytics summary is a protected route. If it succeeds, the user is authenticated.
