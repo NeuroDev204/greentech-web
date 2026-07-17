@@ -14,6 +14,7 @@ export default function Navbar() {
 
   const links = [
     { href: "/",          key: "navHome" },
+    { href: "/products",  key: "navProducts" },
     { href: "/services",  key: "navServices" },
     { href: "/solutions", key: "navSolutions" },
     { href: "/about",     key: "navAbout" },

@@ -9,6 +9,7 @@ type Translations = Record<string, [string, string]>;
 export const translations: Translations = {
   /* NAV */
   navHome:      ["Trang chủ",     "Home"],
+  navProducts:  ["Sản phẩm",     "Products"],
   navServices:  ["Dịch vụ",       "Services"],
   navSolutions: ["Giải pháp",     "Solutions"],
   navAbout:     ["Về chúng tôi",  "About"],

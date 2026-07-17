@@ -10,6 +10,7 @@ export default function Footer() {
 
   const links = [
     { href: "/",          label: t("navHome") },
+    { href: "/products",  label: t("navProducts") },
     { href: "/services",  label: t("navServices") },
     { href: "/solutions", label: t("navSolutions") },
     { href: "/about",     label: t("navAbout") },
