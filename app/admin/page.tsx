@@ -15,13 +15,10 @@ import {
   Upload, 
   AlertTriangle, 
   CheckCircle2, 
-  Info,
-  Calendar,
   Layers,
-  X,
-  FileText
+  X
 } from "lucide-react";
-import { tagLabel } from "@/lib/tags";
+
 
 // Types matching Backend schema
 interface Product {
@@ -465,7 +462,7 @@ export default function AdminPage() {
           <nav className="space-y-1.5">
             <button
               onClick={() => setActiveTab("analytics")}
-              className={`w-full flex items-center gap-3.5 px-4.5 py-3.5 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
                 activeTab === "analytics"
                   ? "bg-green-600 text-white shadow-md shadow-green-600/10"
                   : "hover:bg-stone-800 text-stone-400 hover:text-white"
@@ -477,7 +474,7 @@ export default function AdminPage() {
 
             <button
               onClick={() => setActiveTab("products")}
-              className={`w-full flex items-center gap-3.5 px-4.5 py-3.5 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
                 activeTab === "products"
                   ? "bg-green-600 text-white shadow-md shadow-green-600/10"
                   : "hover:bg-stone-800 text-stone-400 hover:text-white"
@@ -502,7 +499,7 @@ export default function AdminPage() {
           </div>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4.5 py-3.5 rounded-xl hover:bg-red-950/40 border border-transparent hover:border-red-900/30 text-[14px] font-medium text-stone-400 hover:text-red-400 transition-all cursor-pointer"
+            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl hover:bg-red-950/40 border border-transparent hover:border-red-900/30 text-[14px] font-medium text-stone-400 hover:text-red-400 transition-all cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign Out
@@ -537,7 +534,7 @@ export default function AdminPage() {
         <div className="p-8 pb-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* Stat Item: Page Views */}
-            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4.5 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
                 <BarChart3 className="w-6 h-6" />
               </div>
@@ -548,7 +545,7 @@ export default function AdminPage() {
             </div>
 
             {/* Stat Item: Inquiries */}
-            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4.5 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="w-12 h-12 rounded-2xl bg-green-50 text-green-600 flex items-center justify-center">
                 <Mail className="w-6 h-6" />
               </div>
@@ -559,7 +556,7 @@ export default function AdminPage() {
             </div>
 
             {/* Stat Item: Error Events */}
-            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4.5 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
                 <AlertTriangle className="w-6 h-6" />
               </div>
@@ -570,7 +567,7 @@ export default function AdminPage() {
             </div>
 
             {/* Stat Item: Catalog Size */}
-            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4.5 shadow-sm hover:shadow-md transition-shadow">
+            <div className="bg-white border border-stone-200/60 rounded-3xl p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
               <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <Package className="w-6 h-6" />
               </div>
@@ -825,12 +822,12 @@ export default function AdminPage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-stone-50/70 border-b border-stone-200/50 text-[11px] font-bold text-stone-400 uppercase tracking-widest">
-                      <th className="py-4.5 px-6">Product</th>
-                      <th className="py-4.5 px-6">Name (EN / VI)</th>
-                      <th className="py-4.5 px-6">Category</th>
-                      <th className="py-4.5 px-6">Tags</th>
-                      <th className="py-4.5 px-6 text-center">Status</th>
-                      <th className="py-4.5 px-6 text-center">Actions</th>
+                      <th className="py-4 px-6">Product</th>
+                      <th className="py-4 px-6">Name (EN / VI)</th>
+                      <th className="py-4 px-6">Category</th>
+                      <th className="py-4 px-6">Tags</th>
+                      <th className="py-4 px-6 text-center">Status</th>
+                      <th className="py-4 px-6 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 text-[13px] text-stone-600">
@@ -862,7 +859,7 @@ export default function AdminPage() {
                               <div>
                                 <span className="block font-black text-green-600 text-xs tracking-wide uppercase">{product.abbr}</span>
                                 {product.badge && (
-                                  <span className="inline-block bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full mt-1.5">
+                                  <span className="inline-block bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full mt-1.5">
                                     {product.badge}
                                   </span>
                                 )}
@@ -1092,7 +1089,7 @@ export default function AdminPage() {
                       type="checkbox"
                       checked={featured}
                       onChange={(e) => setFeatured(e.target.checked)}
-                      className="w-4.5 h-4.5 text-green-600 bg-stone-50 border border-stone-200 rounded focus:ring-green-500 focus:ring-1 cursor-pointer"
+                      className="w-4 h-4 text-green-600 bg-stone-50 border border-stone-200 rounded focus:ring-green-500 focus:ring-1 cursor-pointer"
                     />
                     <span className="text-xs font-bold text-stone-600 uppercase tracking-wide">Featured Product</span>
                   </label>
@@ -1106,7 +1103,7 @@ export default function AdminPage() {
                   <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider pl-0.5">
                     Primary Cover Image <span className="text-red-500">*</span>
                   </label>
-                  <div className="border-2 border-dashed border-stone-200 rounded-2xl p-4.5 hover:border-green-500/50 hover:bg-green-50/10 transition-all flex flex-col items-center justify-center text-center relative min-h-[110px]">
+                  <div className="border-2 border-dashed border-stone-200 rounded-2xl p-4 hover:border-green-500/50 hover:bg-green-50/10 transition-all flex flex-col items-center justify-center text-center relative min-h-[110px]">
                     <input
                       type="file"
                       ref={imageInputRef}
@@ -1139,7 +1136,7 @@ export default function AdminPage() {
                   <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider pl-0.5">
                     Product Gallery (Max 5 photos)
                   </label>
-                  <div className="border-2 border-dashed border-stone-200 rounded-2xl p-4.5 hover:border-green-500/50 hover:bg-green-50/10 transition-all flex flex-col items-center justify-center text-center relative min-h-[110px]">
+                  <div className="border-2 border-dashed border-stone-200 rounded-2xl p-4 hover:border-green-500/50 hover:bg-green-50/10 transition-all flex flex-col items-center justify-center text-center relative min-h-[110px]">
                     <input
                       type="file"
                       ref={galleryInputRef}
