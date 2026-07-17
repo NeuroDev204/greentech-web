@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
 import Navbar from "@/components/layout/Navbar";
@@ -8,38 +8,59 @@ import Footer from "@/components/layout/Footer";
 import ProductModal, { type Product } from "@/components/services/ProductModal";
 import { tagLabel } from "@/lib/tags";
 
+interface RawProduct {
+    abbr: string;
+    nameVi: string;
+    nameEn: string;
+    descriptionVi: string;
+    descriptionEn: string;
+    imgSrc: string;
+    gallery?: string[];
+    tags?: string[];
+    badge?: string;
+    category: "removal" | "coating";
+    featured?: boolean;
+}
+
+interface WebProduct extends Product {
+    category: "removal" | "coating";
+}
+
 export default function ProductsPage() {
     const { t, lang } = useI18n();
-    const [products, setProducts] = useState<Product[]>([]);
+    const [rawProducts, setRawProducts] = useState<RawProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [active, setActive] = useState<Product | null>(null);
 
     useEffect(() => {
-        fetch("http://localhost:5000/api/products")
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+        fetch(`${apiUrl}/products`)
             .then((res) => res.json())
             .then((data) => {
                 if (data.success) {
-                    // Map backend fields to modal properties
-                    const mapped = data.data.map((p: any) => ({
-                        abbr: p.abbr,
-                        nameKey: lang === "vi" ? p.nameVi : p.nameEn,
-                        descKey: lang === "vi" ? p.descriptionVi : p.descriptionEn,
-                        tags: p.tags || [],
-                        badge: p.badge || "",
-                        imgSrc: p.imgSrc,
-                        gallery: p.gallery || [],
-                        featured: p.featured,
-                        category: p.category
-                    }));
-                    setProducts(mapped);
+                    setRawProducts(data.data);
                 }
             })
             .catch((err) => console.error(err))
             .finally(() => setLoading(false));
-    }, [lang]);
+    }, []);
 
-    const removals = products.filter((p: any) => p.category === "removal");
-    const coatings = products.filter((p: any) => p.category === "coating");
+    const products = useMemo<WebProduct[]>(() => {
+        return rawProducts.map((p) => ({
+            abbr: p.abbr,
+            nameKey: lang === "vi" ? p.nameVi : p.nameEn,
+            descKey: lang === "vi" ? p.descriptionVi : p.descriptionEn,
+            tags: p.tags || [],
+            badge: p.badge || "",
+            imgSrc: p.imgSrc,
+            gallery: p.gallery || [],
+            featured: p.featured,
+            category: p.category,
+        }));
+    }, [rawProducts, lang]);
+
+    const removals = products.filter((p) => p.category === "removal");
+    const coatings = products.filter((p) => p.category === "coating");
 
     return (
         <div className="bg-[#f6f3ea] min-h-screen flex flex-col justify-between">
