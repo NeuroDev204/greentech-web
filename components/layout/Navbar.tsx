@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import AdminMenu from "@/components/layout/AdminMenu";
 
 export default function Navbar() {
   const { t, lang, toggle } = useI18n();
@@ -78,6 +79,7 @@ export default function Navbar() {
             {t("navCta")}
             <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
           </Link>
+          <AdminMenu />
           <button
             className="lg:hidden p-2 text-stone-600 hover:text-stone-900"
             onClick={() => setMobileOpen(!mobileOpen)}
