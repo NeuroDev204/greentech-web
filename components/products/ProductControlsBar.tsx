@@ -2,7 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import type { FacetBrand, FacetValue } from "@/lib/devices";
+import type { Brand, FacetBrand, FacetValue } from "@/lib/devices";
 import type { CategoryOption, PowerRange, SortOrder } from "@/lib/deviceQuery";
 
 interface ProductControlsBarProps {
@@ -12,6 +12,7 @@ interface ProductControlsBarProps {
   activeCategory: string;
   onCategoryChange: (id: string) => void;
   brands: FacetBrand[];
+  allBrands?: Brand[];
   activeBrand: string;
   onBrandChange: (id: string) => void;
   types: FacetValue[];
@@ -43,6 +44,7 @@ export default function ProductControlsBar({
   activeCategory,
   onCategoryChange,
   brands,
+  allBrands,
   activeBrand,
   onBrandChange,
   types,
@@ -149,6 +151,12 @@ export default function ProductControlsBar({
           className={selectCls}
         >
           <option value="">{lang === "vi" ? "Tất cả hãng" : "All brands"}</option>
+          {activeBrand && !brands.some((b) => b._id === activeBrand) && (
+            <option value={activeBrand}>
+              {allBrands?.find((b) => b._id === activeBrand)?.name ??
+                (lang === "vi" ? "Hãng đang chọn" : "Selected brand")}
+            </option>
+          )}
           {brands.map((b) => (
             <option key={b._id} value={b._id}>
               {b.name} ({b.count})

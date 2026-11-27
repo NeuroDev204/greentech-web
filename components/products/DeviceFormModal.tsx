@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X, Upload, AlertTriangle, Languages, Plus } from "lucide-react";
-import { Brand, Device, DeviceCategory, formatVnd } from "@/lib/devices";
+import { Brand, Device, DeviceCategory, formatPrice, formatVnd } from "@/lib/devices";
 import { ApiError, ApiWarning, apiRequest } from "@/lib/api";
 import { resizeImage } from "@/lib/resizeImage";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
@@ -249,8 +249,8 @@ export default function DeviceFormModal({
       const powerNum = Number(powerRaw);
       if (!form.powerKw.trim()) {
         errors.powerKw = "Vui lòng nhập công suất (kW).";
-      } else if (!Number.isFinite(powerNum) || powerNum <= 0 || powerNum > 999999.99) {
-        errors.powerKw = "Công suất phải là số lớn hơn 0.";
+      } else if (!Number.isFinite(powerNum) || powerNum < 0.01 || powerNum > 999999.99) {
+        errors.powerKw = "Công suất phải từ 0.01 đến 999.999,99 kW.";
       }
       if (!form.phase.trim()) errors.phase = "Vui lòng nhập số pha.";
       if (!form.inverterType.trim()) errors.inverterType = "Vui lòng nhập loại biến tần.";
@@ -410,7 +410,12 @@ export default function DeviceFormModal({
               <div className="mt-1.5 text-[12px] text-stone-600 bg-stone-50 border border-stone-200/80 rounded-xl px-3.5 py-2">
                 {estimatedSale !== null && categoryMarkup !== undefined ? (
                   <>
-                    <span className="font-bold text-green-700">Giá bán dự kiến: {formatVnd(estimatedSale)}</span>{" "}
+                    <span className="font-bold text-green-700">
+                      Giá bán dự kiến:{" "}
+                      {estimatedSale === 0
+                        ? `${formatVnd(0)} — ${formatPrice(0, "vi")}`
+                        : formatVnd(estimatedSale)}
+                    </span>{" "}
                     <span className="text-stone-500">
                       (= giá nhập {formatVnd(validCost!)} + khoản cộng {formatVnd(categoryMarkup)})
                     </span>

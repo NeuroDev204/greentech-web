@@ -304,6 +304,7 @@ function ProductsContent() {
                             activeCategory={query.category || "all"}
                             onCategoryChange={(id) => update({ category: id === "all" ? "" : id })}
                             brands={data?.facets.brands ?? []}
+                            allBrands={brands}
                             activeBrand={query.brand}
                             onBrandChange={(brand) => update({ brand })}
                             types={data?.facets.types ?? []}
