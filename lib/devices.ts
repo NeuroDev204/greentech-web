@@ -50,3 +50,25 @@ export function formatPrice(price: number, lang: "vi" | "en"): string {
   const digits = Math.round(price).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${digits} ₫`;
 }
+
+/** A device in the trash (GET /devices/trash). */
+export interface TrashDevice extends Device {
+  deletedAt: string;
+  /** Its category is also in the trash, so it cannot be restored yet. */
+  categoryDeleted: boolean;
+}
+
+/** A category in the trash (GET /device-categories/trash). */
+export interface TrashCategory extends DeviceCategory {
+  deletedAt: string;
+  /** Devices (in any state) that still point at it; purging is blocked while > 0. */
+  trashedDeviceCount: number;
+}
+
+export interface TrashPage {
+  items: TrashDevice[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
