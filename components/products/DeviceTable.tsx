@@ -2,7 +2,7 @@
 
 import { Eye, Pencil, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Device, DeviceCategory, formatPrice } from "@/lib/devices";
+import { Device, formatPrice } from "@/lib/devices";
 import {
   getDeviceCategoryName,
   getDeviceDisplayName,
@@ -12,8 +12,8 @@ import DeviceThumb from "./DeviceThumb";
 
 interface DeviceTableProps {
   devices: Device[];
-  totalCount: number;
-  categories: DeviceCategory[];
+  /** Zero-based position of the first row in the whole result (so STT continues across pages). */
+  startIndex: number;
   onPreview: (device: Device) => void;
   onEdit: (device: Device) => void;
   onDelete: (device: Device) => void;
@@ -21,8 +21,7 @@ interface DeviceTableProps {
 
 export default function DeviceTable({
   devices,
-  totalCount,
-  categories,
+  startIndex,
   onPreview,
   onEdit,
   onDelete,
@@ -48,11 +47,11 @@ export default function DeviceTable({
             {devices.map((device, index) => {
               const name = getDeviceDisplayName(device, lang);
               const shortDesc = getDeviceShortDesc(device, lang);
-              const categoryName = getDeviceCategoryName(device, categories, lang);
+              const categoryName = getDeviceCategoryName(device, lang);
 
               return (
                 <tr key={device._id} className="hover:bg-[#fbfaf6] transition-colors">
-                  <td className="py-3.5 px-4 text-center font-bold text-stone-500">{index + 1}</td>
+                  <td className="py-3.5 px-4 text-center font-bold text-stone-500">{startIndex + index + 1}</td>
                   <td className="py-3.5 px-4">
                     <span className="inline-block bg-green-100 text-green-800 text-[12px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
                       {categoryName}
@@ -111,18 +110,7 @@ export default function DeviceTable({
           </tbody>
         </table>
       </div>
-      <div className="px-4 py-3 bg-[#faf9f5] border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-[13px] text-stone-500">
-        <span>
-          {lang === "vi" ? (
-            <>
-              Hiển thị <strong className="text-stone-700">{devices.length}</strong> / {totalCount} sản phẩm
-            </>
-          ) : (
-            <>
-              Showing <strong className="text-stone-700">{devices.length}</strong> / {totalCount} devices
-            </>
-          )}
-        </span>
+      <div className="px-4 py-3 bg-[#faf9f5] border-t border-stone-200 flex flex-wrap items-center justify-end gap-2 text-[13px] text-stone-500">
         <span>
           {lang === "vi"
             ? "Bấm biểu tượng mắt để xem trước như khách hàng"

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Device, DeviceCategory, formatPrice } from "@/lib/devices";
+import { Device, formatPrice } from "@/lib/devices";
 import {
   getDeviceCategoryName,
   getDeviceDescription,
@@ -14,7 +14,6 @@ import { useFocusTrap } from "./useFocusTrap";
 
 interface DeviceDetailModalProps {
   device: Device | null;
-  categories?: DeviceCategory[];
   onClose: () => void;
   onContact: () => void;
   /** false while another modal (contact) is stacked on top */
@@ -23,7 +22,6 @@ interface DeviceDetailModalProps {
 
 export default function DeviceDetailModal({
   device,
-  categories,
   onClose,
   onContact,
   active = true,
@@ -56,13 +54,7 @@ export default function DeviceDetailModal({
 
   const name = getDeviceDisplayName(device, lang);
   const description = getDeviceDescription(device, lang);
-  const categoryName = categories
-    ? getDeviceCategoryName(device, categories, lang)
-    : device.category
-      ? lang === "vi"
-        ? device.category.nameVi || device.category.nameEn
-        : device.category.nameEn || device.category.nameVi
-      : "";
+  const categoryName = getDeviceCategoryName(device, lang);
 
   return (
     <div

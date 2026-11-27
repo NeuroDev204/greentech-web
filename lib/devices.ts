@@ -1,9 +1,31 @@
 export { API_BASE_URL } from "./api";
 
+export type EnStatus = "ok" | "failed";
+
 export interface DeviceCategory {
   _id: string;
   nameVi: string;
   nameEn: string;
+  enStatus?: EnStatus;
+  deviceCount?: number;
+  createdAt?: string;
+}
+
+/** One category chip: how many live devices match the current text filter. */
+export interface FacetCategory {
+  _id: string;
+  nameVi: string;
+  nameEn: string;
+  count: number;
+}
+
+export interface DevicePage {
+  items: Device[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  facets: { categories: FacetCategory[] };
 }
 
 export interface Device {
@@ -16,6 +38,7 @@ export interface Device {
   descriptionVi: string;
   descriptionEn: string;
   imgSrc: string;
+  enStatus?: EnStatus;
   category: DeviceCategory | null;
   createdAt: string;
 }

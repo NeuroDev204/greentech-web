@@ -2,7 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import type { CategoryOption, SortOrder } from "@/lib/deviceCatalog";
+import type { CategoryOption, SortOrder } from "@/lib/deviceQuery";
 
 interface ProductControlsBarProps {
   query: string;
@@ -79,7 +79,7 @@ export default function ProductControlsBar({
             className={chipClass(activeCategory === c.id)}
             onClick={() => onCategoryChange(c.id)}
           >
-            {c.name}
+            {c.name} <span className="opacity-70 font-semibold">({c.count})</span>
           </button>
         ))}
       </div>
@@ -92,10 +92,10 @@ export default function ProductControlsBar({
           aria-label={lang === "vi" ? "Sắp xếp sản phẩm" : "Sort products"}
           className="bg-stone-100 border border-stone-200 rounded-full px-3.5 py-2 text-[13px] font-semibold text-stone-700 focus:bg-white focus:border-green-600 focus:outline-none cursor-pointer"
         >
-          <option value="default">{lang === "vi" ? "Mặc định" : "Default"}</option>
-          <option value="price-asc">{lang === "vi" ? "Giá: Thấp → Cao" : "Price: Low → High"}</option>
-          <option value="price-desc">{lang === "vi" ? "Giá: Cao → Thấp" : "Price: High → Low"}</option>
-          <option value="name-asc">{lang === "vi" ? "Tên: A → Z" : "Name: A → Z"}</option>
+          <option value="newest">{lang === "vi" ? "Mới nhất" : "Newest"}</option>
+          <option value="price_asc">{lang === "vi" ? "Giá: Thấp → Cao" : "Price: Low → High"}</option>
+          <option value="price_desc">{lang === "vi" ? "Giá: Cao → Thấp" : "Price: High → Low"}</option>
+          <option value="name_asc">{lang === "vi" ? "Tên: A → Z" : "Name: A → Z"}</option>
         </select>
       </div>
     </div>

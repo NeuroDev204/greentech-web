@@ -1,17 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Tags } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { API_BASE_URL, Device, DeviceCategory } from "@/lib/devices";
-import {
-    SortOrder,
-    filterAndSortDevices,
-    getCategoryOptions,
-    getDeviceCategoryName,
-} from "@/lib/deviceCatalog";
+import { Device, DeviceCategory } from "@/lib/devices";
+import { getDeviceCategoryName } from "@/lib/deviceCatalog";
+import { DEFAULT_QUERY, DeviceQuery, facetOptions, parseDeviceQuery, toSearchParams } from "@/lib/deviceQuery";
+import { useDeviceList } from "@/lib/useDeviceList";
 import DeviceCard from "@/components/products/DeviceCard";
 import DeviceTable from "@/components/products/DeviceTable";
+import Pagination from "@/components/products/Pagination";
 import ProductControlsBar from "@/components/products/ProductControlsBar";
 import DeviceDetailModal from "@/components/products/DeviceDetailModal";
 import ContactModal from "@/components/products/ContactModal";
@@ -21,67 +20,88 @@ import { ErrorBox } from "@/components/products/adminUi";
 import { useAuth } from "@/lib/auth";
 import { ApiError, SESSION_MSG, adminApi } from "@/lib/api";
 
-async function fetchList<T>(path: string): Promise<T[]> {
-    const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    if (!json || json.success === false) throw new Error(json?.message || "request failed");
-    return (json.data ?? []) as T[];
-}
+const GUEST_PAGE_SIZE = 12;
+const ADMIN_PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
 
 export default function ProductsPage() {
+    // useSearchParams needs a Suspense boundary for the static build.
+    return (
+        <Suspense fallback={<div className="bg-[#f6f3ea] min-h-screen" />}>
+            <ProductsContent />
+        </Suspense>
+    );
+}
+
+function ProductsContent() {
     const { lang } = useI18n();
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const { admin, expire } = useAuth();
+
+    const query = useMemo(() => parseDeviceQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+    const queryRef = useRef(query);
+    queryRef.current = query;
+    const pageSize = admin ? ADMIN_PAGE_SIZE : GUEST_PAGE_SIZE;
+    const { data, loading, error, reload } = useDeviceList(query, pageSize, lang);
+
     const [categories, setCategories] = useState<DeviceCategory[]>([]);
-    const [devices, setDevices] = useState<Device[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(false);
-    const [query, setQuery] = useState("");
-    const [filter, setFilter] = useState<string>("all");
-    const [sort, setSort] = useState<SortOrder>("default");
+    const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+    const [text, setText] = useState(query.q);
     const [selected, setSelected] = useState<Device | null>(null);
     const [contactOpen, setContactOpen] = useState(false);
-    const { admin, expire } = useAuth();
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Device | null>(null);
     const [catOpen, setCatOpen] = useState(false);
     const [adminError, setAdminError] = useState("");
 
-    useEffect(() => {
-        let cancelled = false;
-        Promise.all([
-            fetchList<DeviceCategory>("/device-categories"),
-            fetchList<Device>("/devices"),
-        ])
-            .then(([cats, devs]) => {
-                if (cancelled) return;
-                setCategories(cats);
-                setDevices(devs);
-            })
-            .catch((err) => {
-                console.error(err);
-                if (!cancelled) setError(true);
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    const reload = useCallback(async () => {
+    const loadCategories = useCallback(async () => {
         try {
-            const [cats, devs] = await Promise.all([
-                fetchList<DeviceCategory>("/device-categories"),
-                fetchList<Device>("/devices"),
-            ]);
-            setCategories(cats);
-            setDevices(devs);
-            setError(false);
+            setCategories(await adminApi<DeviceCategory[]>("/device-categories"));
         } catch (err) {
             console.error(err);
+        } finally {
+            setCategoriesLoaded(true);
         }
     }, []);
+    useEffect(() => {
+        loadCategories();
+    }, [loadCategories]);
+
+    // Every filter change goes through the URL, so Back and shared links keep working.
+    const go = useCallback(
+        (next: DeviceQuery) => {
+            const s = toSearchParams(next);
+            router.replace(s ? pathname + "?" + s : pathname, { scroll: false });
+        },
+        [router, pathname]
+    );
+    const update = useCallback(
+        (patch: Partial<DeviceQuery>) => go({ ...queryRef.current, page: 1, ...patch }),
+        [go]
+    );
+
+    // Typing is debounced into the URL; the URL (e.g. after Back) flows back into the box.
+    useEffect(() => {
+        if (text.trim() === queryRef.current.q) return;
+        const timer = setTimeout(() => update({ q: text.trim().slice(0, 100) }), SEARCH_DEBOUNCE_MS);
+        return () => clearTimeout(timer);
+    }, [text, update]);
+    useEffect(() => {
+        setText((prev) => (prev.trim() === query.q ? prev : query.q));
+    }, [query.q]);
+
+    // ?page=999 (or a page that vanished after deleting items) lands on the last page instead of a blank one.
+    useEffect(() => {
+        if (data && data.totalPages > 0 && query.page > data.totalPages) update({ page: data.totalPages });
+    }, [data, query.page, update]);
+    // A category whose last device is gone no longer has a chip: fall back to "all".
+    useEffect(() => {
+        if (data && !loading && query.category && !query.q && !data.facets.categories.some((c) => c._id === query.category)) {
+            update({ category: "" });
+        }
+    }, [data, loading, query.category, query.q, update]);
 
     // Signing out (or a 401) closes every admin modal and clears admin messages.
     useEffect(() => {
@@ -90,6 +110,11 @@ export default function ProductsPage() {
             setCatOpen(false);
         }
     }, [admin]);
+
+    const refresh = useCallback(() => {
+        reload();
+        loadCategories();
+    }, [reload, loadCategories]);
 
     const handleUnauthorized = useCallback(() => {
         expire();
@@ -110,53 +135,33 @@ export default function ProductsPage() {
     const closeCats = useCallback(() => setCatOpen(false), []);
     const afterSave = useCallback(() => {
         setFormOpen(false);
-        reload();
-    }, [reload]);
+        refresh();
+    }, [refresh]);
 
     const deleteDevice = useCallback(
         async (d: Device) => {
             const label = lang === "vi" ? d.nameVi : d.nameEn || d.nameVi;
-            if (!confirm(lang === "vi" ? `Xóa thiết bị "${label}"?` : `Delete device "${label}"?`)) return;
+            if (!confirm(lang === "vi" ? "Xóa thiết bị \"" + label + "\"?" : "Delete device \"" + label + "\"?")) return;
             setAdminError("");
             try {
-                await adminApi(`/devices/${d._id}`, { method: "DELETE" });
+                await adminApi("/devices/" + d._id, { method: "DELETE" });
                 if (selected?._id === d._id) setSelected(null);
-                await reload();
+                refresh();
             } catch (err) {
                 if (err instanceof ApiError && err.status === 401) handleUnauthorized();
                 else setAdminError(err instanceof Error ? err.message : "Error");
             }
         },
-        [lang, reload, selected, handleUnauthorized]
+        [lang, refresh, selected, handleUnauthorized]
     );
 
-    const categoryOptions = useMemo(
-        () => getCategoryOptions(devices, categories, lang),
-        [devices, categories, lang]
-    );
-
-    // A refetch (e.g. after deleting the last device of the filtered category) can remove the
-    // selected category; fall back to "all" instead of showing an empty page.
-    useEffect(() => {
-        if (filter !== "all" && !loading && !categoryOptions.some((c) => c.id === filter)) {
-            setFilter("all");
-        }
-    }, [filter, categoryOptions, loading]);
-
-    const visibleDevices = useMemo(
-        () => filterAndSortDevices(devices, categories, { query, categoryId: filter, sort, lang }),
-        [devices, categories, query, filter, sort, lang]
-    );
-
-    const resetFilters = () => {
-        setQuery("");
-        setFilter("all");
-        setSort("default");
-    };
-
+    const categoryOptions = useMemo(() => facetOptions(data?.facets.categories ?? [], lang), [data, lang]);
     const closeDetail = useCallback(() => setSelected(null), []);
     const closeContact = useCallback(() => setContactOpen(false), []);
     const openContact = useCallback(() => setContactOpen(true), []);
+
+    const filtered = query.q !== "" || query.category !== "";
+    const items = data?.items ?? [];
 
     return (
         <div className="bg-[#f6f3ea] min-h-screen">
@@ -194,7 +199,7 @@ export default function ProductsPage() {
                                 </button>
                             </div>
                         </div>
-                        {categories.length === 0 && !loading && (
+                        {categories.length === 0 && categoriesLoaded && (
                             <p className="text-xs text-amber-700">
                                 {lang === "vi"
                                     ? "Hãy tạo ít nhất một danh mục trước khi thêm thiết bị."
@@ -214,7 +219,7 @@ export default function ProductsPage() {
                     </div>
                 )}
 
-                {loading ? (
+                {!data && loading ? (
                     admin ? (
                         <div className="h-72 bg-stone-200 animate-pulse rounded-3xl" />
                     ) : (
@@ -224,63 +229,98 @@ export default function ProductsPage() {
                             ))}
                         </div>
                     )
-                ) : error ? (
-                    <p className="text-center text-stone-600 py-16">
-                        {lang === "vi"
-                            ? "Không tải được danh sách thiết bị. Vui lòng thử lại."
-                            : "Could not load the device list. Please try again."}
-                    </p>
-                ) : devices.length === 0 ? (
+                ) : !data && error ? (
+                    <div className="text-center py-16">
+                        <p className="text-stone-600 mb-4">
+                            {lang === "vi"
+                                ? "Không tải được danh sách thiết bị. Vui lòng thử lại."
+                                : "Could not load the device list. Please try again."}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={reload}
+                            className="inline-flex items-center justify-center bg-green-600 hover:bg-green-700 text-white text-[13px] font-bold px-5 py-2 rounded-full transition-colors cursor-pointer"
+                        >
+                            {lang === "vi" ? "Thử lại" : "Retry"}
+                        </button>
+                    </div>
+                ) : data && data.total === 0 && !filtered ? (
                     <p className="text-center text-stone-600 py-16">
                         {lang === "vi" ? "Chưa có thiết bị nào." : "No devices yet."}
                     </p>
                 ) : (
                     <>
                         <ProductControlsBar
-                            query={query}
-                            onQueryChange={setQuery}
+                            query={text}
+                            onQueryChange={setText}
                             categories={categoryOptions}
-                            activeCategory={filter}
-                            onCategoryChange={setFilter}
-                            sort={sort}
-                            onSortChange={setSort}
+                            activeCategory={query.category || "all"}
+                            onCategoryChange={(id) => update({ category: id === "all" ? "" : id })}
+                            sort={query.sort}
+                            onSortChange={(sort) => update({ sort })}
                         />
 
-                        {visibleDevices.length === 0 ? (
+                        {error && (
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
+                                <span>
+                                    {lang === "vi"
+                                        ? "Không cập nhật được danh sách, đang hiển thị dữ liệu cũ."
+                                        : "Could not refresh the list; showing the previous results."}
+                                </span>
+                                <button type="button" onClick={reload} className="font-bold underline cursor-pointer">
+                                    {lang === "vi" ? "Thử lại" : "Retry"}
+                                </button>
+                            </div>
+                        )}
+
+                        {data && data.total === 0 ? (
                             <div className="bg-white rounded-3xl border border-stone-200/80 py-16 px-6 text-center shadow-sm">
                                 <p className="text-stone-600 mb-4">
-                                    {lang === "vi"
-                                        ? "Không tìm thấy sản phẩm phù hợp."
-                                        : "No matching products found."}
+                                    {lang === "vi" ? "Không tìm thấy sản phẩm phù hợp." : "No matching products found."}
                                 </p>
                                 <button
                                     type="button"
-                                    onClick={resetFilters}
+                                    onClick={() => {
+                                        setText("");
+                                        go(DEFAULT_QUERY);
+                                    }}
                                     className="inline-flex items-center justify-center bg-green-600 hover:bg-green-700 text-white text-[13px] font-bold px-5 py-2 rounded-full transition-colors cursor-pointer"
                                 >
                                     {lang === "vi" ? "Đặt lại bộ lọc" : "Reset filters"}
                                 </button>
                             </div>
-                        ) : admin ? (
-                            <DeviceTable
-                                devices={visibleDevices}
-                                totalCount={devices.length}
-                                categories={categories}
-                                onPreview={setSelected}
-                                onEdit={openEdit}
-                                onDelete={deleteDevice}
-                            />
                         ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {visibleDevices.map((d) => (
-                                    <DeviceCard
-                                        key={d._id}
-                                        device={d}
-                                        categoryLabel={getDeviceCategoryName(d, categories, lang)}
-                                        onOpen={setSelected}
-                                        onContact={openContact}
+                            <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"} aria-busy={loading}>
+                                {admin ? (
+                                    <DeviceTable
+                                        devices={items}
+                                        startIndex={((data?.page ?? 1) - 1) * pageSize}
+                                        onPreview={setSelected}
+                                        onEdit={openEdit}
+                                        onDelete={deleteDevice}
                                     />
-                                ))}
+                                ) : (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {items.map((d) => (
+                                            <DeviceCard
+                                                key={d._id}
+                                                device={d}
+                                                categoryLabel={getDeviceCategoryName(d, lang)}
+                                                onOpen={setSelected}
+                                                onContact={openContact}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                                {data && (
+                                    <Pagination
+                                        page={data.page}
+                                        totalPages={data.totalPages}
+                                        total={data.total}
+                                        pageSize={data.pageSize}
+                                        onPage={(page) => update({ page })}
+                                    />
+                                )}
                             </div>
                         )}
                     </>
@@ -288,7 +328,6 @@ export default function ProductsPage() {
             </div>
             <DeviceDetailModal
                 device={selected}
-                categories={categories}
                 onClose={closeDetail}
                 onContact={openContact}
                 active={!contactOpen}
@@ -308,7 +347,7 @@ export default function ProductsPage() {
                         open={catOpen}
                         categories={categories}
                         onClose={closeCats}
-                        onChanged={reload}
+                        onChanged={refresh}
                         onUnauthorized={handleUnauthorized}
                     />
                 </>
