@@ -4,15 +4,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { usePathname } from "next/navigation";
 
 export default function Footer() {
   const { t } = useI18n();
-  const pathname = usePathname();
-
-  if (pathname && pathname.startsWith("/admin")) {
-    return null;
-  }
 
   const links = [
     { href: "/",          label: t("navHome") },

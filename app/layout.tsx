@@ -3,7 +3,7 @@ import "./globals.css";
 import { I18nProvider } from "@/lib/i18n";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import Tracker from "@/components/analytics/Tracker";
+import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://gtsol.vn"),
@@ -38,10 +38,11 @@ export default function RootLayout({
       </head>
       <body className="bg-white antialiased">
         <I18nProvider>
-          <Tracker />
-          <Navbar />
-          <main className="min-h-screen">{children}</main>
-          <Footer />
+          <AuthProvider>
+            <Navbar />
+            <main className="min-h-screen">{children}</main>
+            <Footer />
+          </AuthProvider>
         </I18nProvider>
       </body>
     </html>

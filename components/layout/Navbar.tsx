@@ -12,10 +12,6 @@ export default function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  if (pathname && pathname.startsWith("/admin")) {
-    return null;
-  }
-
   const links = [
     { href: "/",          key: "navHome" },
     { href: "/products",  key: "navProducts" },
