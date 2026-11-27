@@ -44,6 +44,12 @@ const nextConfig: NextConfig = {
         pathname: "/**",
       },
       {
+        // product images served by this machine through Caddy (api.gtsol.vn/greentech/...)
+        protocol: "https",
+        hostname: "api.gtsol.vn",
+        pathname: "/greentech/**",
+      },
+      {
         protocol: "http",
         hostname: "localhost",
         port: "9000",
