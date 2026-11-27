@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  // The dev server otherwise refuses its JS/HMR resources when the site is opened through a Cloudflare quick tunnel.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   // When API_INTERNAL_URL is set (e.g. http://127.0.0.1:5000), /backend/* is proxied to that API so the site
   // and the API share one origin: a single tunnel/domain works for visitors and the admin cookie stays first-party.
   // Pair it with NEXT_PUBLIC_API_URL=/backend.
@@ -12,7 +14,8 @@ const nextConfig: NextConfig = {
   images: {
     // Next 16 refuses to optimize images served from localhost/private IPs (the dev MinIO at
     // localhost:9000). Allow that in development only; production images come from https://img.gtsol.vn.
-    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
+    // (ALLOW_LOCAL_IMAGES=1 keeps this on for a production build that is served from this machine.)
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production" || process.env.ALLOW_LOCAL_IMAGES === "1",
     remotePatterns: [
       {
         protocol: "https",
