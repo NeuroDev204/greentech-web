@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef } from "react";
 import Image from "next/image";
+import DevicesAdmin from "@/components/admin/DevicesAdmin";
 import { 
   Lock, 
   Mail, 
@@ -16,6 +17,7 @@ import {
   AlertTriangle, 
   CheckCircle2, 
   Layers,
+  Cpu,
   X
 } from "lucide-react";
 
@@ -61,7 +63,7 @@ export default function AdminPage() {
   // Dashboard Data State
   const [products, setProducts] = useState<Product[]>([]);
   const [analytics, setAnalytics] = useState<SummaryItem[]>([]);
-  const [activeTab, setActiveTab] = useState<"analytics" | "products">("analytics");
+  const [activeTab, setActiveTab] = useState<"analytics" | "products" | "devices">("analytics");
   
   // Add Product Form Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -502,6 +504,18 @@ export default function AdminPage() {
               <Package className="w-5 h-5" />
               Product Catalog
             </button>
+
+            <button
+              onClick={() => setActiveTab("devices")}
+              className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
+                activeTab === "devices"
+                  ? "bg-green-600 text-white shadow-md shadow-green-600/10"
+                  : "hover:bg-stone-800 text-stone-400 hover:text-white"
+              }`}
+            >
+              <Cpu className="w-5 h-5" />
+              Thiết bị
+            </button>
           </nav>
         </div>
 
@@ -532,10 +546,10 @@ export default function AdminPage() {
         <header className="h-20 bg-white border-b border-stone-200/80 px-8 flex items-center justify-between flex-shrink-0">
           <div>
             <h1 className="text-xl font-bold text-stone-800">
-              {activeTab === "analytics" ? "Web Analytics Summary" : "Manage Product Catalog"}
+              {activeTab === "analytics" ? "Web Analytics Summary" : activeTab === "devices" ? "Quản lý thiết bị" : "Manage Product Catalog"}
             </h1>
             <p className="text-xs text-stone-400 mt-0.5">
-              {activeTab === "analytics" ? "Tracking page visits and key metrics for the past 7 days" : "Create, view, and delete eco-friendly solar products"}
+              {activeTab === "analytics" ? "Tracking page visits and key metrics for the past 7 days" : activeTab === "devices" ? "Thêm, sửa, xóa thiết bị và danh mục thiết bị" : "Create, view, and delete eco-friendly solar products"}
             </p>
           </div>
           <div className="flex items-center gap-4">
@@ -600,7 +614,9 @@ export default function AdminPage() {
 
         {/* Tab Content */}
         <div className="p-8 pt-4 flex-1">
-          {activeTab === "analytics" ? (
+          {activeTab === "devices" ? (
+            <DevicesAdmin />
+          ) : activeTab === "analytics" ? (
             /* --- Tab Content: Analytics Dashboard (Custom SVG Charts) --- */
             <div className="space-y-6">
               {/* Line & Area Chart for views & clicks */}
