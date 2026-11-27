@@ -1,21 +1,33 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Image from "next/image";
 import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Device, formatPrice } from "@/lib/devices";
+import { Device, DeviceCategory, formatPrice } from "@/lib/devices";
+import {
+  getDeviceCategoryName,
+  getDeviceDescription,
+  getDeviceDisplayName,
+} from "@/lib/deviceCatalog";
+import DeviceThumb from "./DeviceThumb";
 import { useFocusTrap } from "./useFocusTrap";
 
 interface DeviceDetailModalProps {
   device: Device | null;
+  categories?: DeviceCategory[];
   onClose: () => void;
   onContact: () => void;
   /** false while another modal (contact) is stacked on top */
   active?: boolean;
 }
 
-export default function DeviceDetailModal({ device, onClose, onContact, active = true }: DeviceDetailModalProps) {
+export default function DeviceDetailModal({
+  device,
+  categories,
+  onClose,
+  onContact,
+  active = true,
+}: DeviceDetailModalProps) {
   const { lang } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -42,13 +54,15 @@ export default function DeviceDetailModal({ device, onClose, onContact, active =
 
   if (!device) return null;
 
-  const name = lang === "vi" ? device.nameVi : device.nameEn;
-  const shortDesc = lang === "vi" ? device.shortDescVi : device.shortDescEn;
-  const fullDesc = lang === "vi" ? device.descriptionVi : device.descriptionEn;
-  const description = fullDesc?.trim() ? fullDesc : shortDesc;
-  const categoryName = device.category
-    ? lang === "vi" ? device.category.nameVi : device.category.nameEn
-    : "";
+  const name = getDeviceDisplayName(device, lang);
+  const description = getDeviceDescription(device, lang);
+  const categoryName = categories
+    ? getDeviceCategoryName(device, categories, lang)
+    : device.category
+      ? lang === "vi"
+        ? device.category.nameVi || device.category.nameEn
+        : device.category.nameEn || device.category.nameVi
+      : "";
 
   return (
     <div
@@ -70,11 +84,13 @@ export default function DeviceDetailModal({ device, onClose, onContact, active =
 
         <div className="grid md:grid-cols-2">
           <div className="p-5 sm:p-6">
-            <div className="relative aspect-square rounded-[1.5rem] overflow-hidden bg-[#f6f3ea]">
-              {device.imgSrc && (
-                <Image src={device.imgSrc} alt={name} fill className="object-contain z-10 p-5" sizes="(max-width: 768px) 100vw, 50vw" />
-              )}
-            </div>
+            <DeviceThumb
+              src={device.imgSrc}
+              alt={name}
+              className="aspect-square rounded-[1.5rem] bg-[#f6f3ea]"
+              sizes="(max-width: 768px) 100vw, 50vw"
+              iconSize={36}
+            />
           </div>
 
           <div className="flex flex-col p-6 sm:p-8 pt-2 md:pt-8">

@@ -4,7 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Tags } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { API_BASE_URL, Device, DeviceCategory } from "@/lib/devices";
+import {
+    SortOrder,
+    filterAndSortDevices,
+    getCategoryOptions,
+    getDeviceCategoryName,
+} from "@/lib/deviceCatalog";
 import DeviceCard from "@/components/products/DeviceCard";
+import DeviceTable from "@/components/products/DeviceTable";
+import ProductControlsBar from "@/components/products/ProductControlsBar";
 import DeviceDetailModal from "@/components/products/DeviceDetailModal";
 import ContactModal from "@/components/products/ContactModal";
 import DeviceFormModal from "@/components/products/DeviceFormModal";
@@ -12,8 +20,6 @@ import CategoryManagerModal from "@/components/products/CategoryManagerModal";
 import { ErrorBox } from "@/components/products/adminUi";
 import { useAuth } from "@/lib/auth";
 import { ApiError, SESSION_MSG, adminApi } from "@/lib/adminApi";
-
-const OTHER_ID = "__other__";
 
 async function fetchList<T>(path: string): Promise<T[]> {
     const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store" });
@@ -29,7 +35,9 @@ export default function ProductsPage() {
     const [devices, setDevices] = useState<Device[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+    const [query, setQuery] = useState("");
     const [filter, setFilter] = useState<string>("all");
+    const [sort, setSort] = useState<SortOrder>("default");
     const [selected, setSelected] = useState<Device | null>(null);
     const [contactOpen, setContactOpen] = useState(false);
     const { admin, expire } = useAuth();
@@ -122,90 +130,100 @@ export default function ProductsPage() {
         [lang, reload, selected, handleUnauthorized]
     );
 
-    const catName = useCallback(
-        (c: DeviceCategory) => (lang === "vi" ? c.nameVi : c.nameEn),
-        [lang]
+    const categoryOptions = useMemo(
+        () => getCategoryOptions(devices, categories, lang),
+        [devices, categories, lang]
     );
 
-    const groups = useMemo(() => {
-        const result: { id: string; name: string; items: Device[] }[] = [];
-        for (const c of categories) {
-            const items = devices.filter((d) => d.category?._id === c._id);
-            if (items.length) result.push({ id: c._id, name: catName(c), items });
-        }
-        const known = new Set(categories.map((c) => c._id));
-        const others = devices.filter((d) => !d.category || !known.has(d.category._id));
-        if (others.length) {
-            result.push({ id: OTHER_ID, name: lang === "vi" ? "Khác" : "Other", items: others });
-        }
-        return result;
-    }, [categories, devices, lang, catName]);
-
     // A refetch (e.g. after deleting the last device of the filtered category) can remove the
-    // selected group; fall back to "all" instead of showing an empty page.
+    // selected category; fall back to "all" instead of showing an empty page.
     useEffect(() => {
-        if (filter !== "all" && !loading && !groups.some((g) => g.id === filter)) setFilter("all");
-    }, [filter, groups, loading]);
+        if (filter !== "all" && !loading && !categoryOptions.some((c) => c.id === filter)) {
+            setFilter("all");
+        }
+    }, [filter, categoryOptions, loading]);
 
-    const visibleGroups = filter === "all" ? groups : groups.filter((g) => g.id === filter);
+    const visibleDevices = useMemo(
+        () => filterAndSortDevices(devices, categories, { query, categoryId: filter, sort, lang }),
+        [devices, categories, query, filter, sort, lang]
+    );
+
+    const resetFilters = () => {
+        setQuery("");
+        setFilter("all");
+        setSort("default");
+    };
+
     const closeDetail = useCallback(() => setSelected(null), []);
     const closeContact = useCallback(() => setContactOpen(false), []);
     const openContact = useCallback(() => setContactOpen(true), []);
 
-    const chipClass = (active: boolean) =>
-        `px-5 py-2 rounded-full text-[13px] font-bold transition-colors cursor-pointer ${
-            active ? "bg-green-600 text-white" : "bg-white text-stone-600 hover:text-green-700 shadow-sm"
-        }`;
-
     return (
         <div className="bg-[#f6f3ea] min-h-screen">
-            <div className="py-16 px-6 lg:px-8 max-w-7xl mx-auto w-full">
-                <h1 className="text-[36px] sm:text-[48px] font-black text-stone-800 tracking-tight text-center mb-10">
-                    {lang === "vi" ? "Sản phẩm" : "Products"}
-                </h1>
-
-                {admin && (
-                    <div className="mb-8 space-y-4">
-                        <div className="flex flex-wrap items-center justify-center gap-3">
-                            <button
-                                type="button"
-                                onClick={openAdd}
-                                disabled={categories.length === 0}
-                                className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-bold px-5 py-2.5 rounded-full cursor-pointer transition-colors"
-                            >
-                                <Plus size={16} />
-                                {lang === "vi" ? "Thêm thiết bị" : "Add device"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setCatOpen(true)}
-                                className="inline-flex items-center gap-2 bg-white text-stone-700 hover:text-green-700 text-[13px] font-bold px-5 py-2.5 rounded-full shadow-sm cursor-pointer transition-colors"
-                            >
-                                <Tags size={16} />
-                                {lang === "vi" ? "Quản lý danh mục" : "Manage categories"}
-                            </button>
+            <div className="py-12 px-6 lg:px-8 max-w-7xl mx-auto w-full">
+                {admin ? (
+                    <div className="mb-6 space-y-3">
+                        <div className="flex flex-wrap items-end justify-between gap-4">
+                            <div>
+                                <h1 className="text-[30px] sm:text-[36px] font-black text-stone-800 tracking-tight">
+                                    {lang === "vi" ? "Quản lý sản phẩm" : "Manage products"}
+                                </h1>
+                                <p className="text-[14px] text-stone-500 mt-1">
+                                    {lang === "vi"
+                                        ? "Danh sách sản phẩm dành cho quản trị viên — xem trước, sửa và xoá nhanh."
+                                        : "Admin product table — preview, edit, and delete devices."}
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={openAdd}
+                                    disabled={categories.length === 0}
+                                    className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-bold px-5 py-2.5 rounded-full cursor-pointer transition-colors shadow-sm"
+                                >
+                                    <Plus size={16} />
+                                    {lang === "vi" ? "Thêm thiết bị" : "Add device"}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setCatOpen(true)}
+                                    className="inline-flex items-center gap-2 bg-white text-stone-700 hover:text-green-700 text-[13px] font-bold px-5 py-2.5 rounded-full border border-stone-200 shadow-sm cursor-pointer transition-colors"
+                                >
+                                    <Tags size={16} />
+                                    {lang === "vi" ? "Quản lý danh mục" : "Manage categories"}
+                                </button>
+                            </div>
                         </div>
                         {categories.length === 0 && !loading && (
-                            <p className="text-center text-xs text-amber-700">
+                            <p className="text-xs text-amber-700">
                                 {lang === "vi"
                                     ? "Hãy tạo ít nhất một danh mục trước khi thêm thiết bị."
                                     : "Create at least one category before adding devices."}
                             </p>
                         )}
                     </div>
+                ) : (
+                    <h1 className="text-[36px] sm:text-[48px] font-black text-stone-800 tracking-tight text-center mb-8">
+                        {lang === "vi" ? "Sản phẩm" : "Products"}
+                    </h1>
                 )}
+
                 {adminError && (
-                    <div className="mb-8 max-w-xl mx-auto">
+                    <div className="mb-6 max-w-xl mx-auto">
                         <ErrorBox message={adminError} />
                     </div>
                 )}
 
                 {loading ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {[1, 2, 3].map((n) => (
-                            <div key={n} className="h-80 bg-stone-200 animate-pulse rounded-[2rem]" />
-                        ))}
-                    </div>
+                    admin ? (
+                        <div className="h-72 bg-stone-200 animate-pulse rounded-3xl" />
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {[1, 2, 3].map((n) => (
+                                <div key={n} className="h-80 bg-stone-200 animate-pulse rounded-[2rem]" />
+                            ))}
+                        </div>
+                    )
                 ) : error ? (
                     <p className="text-center text-stone-600 py-16">
                         {lang === "vi"
@@ -218,40 +236,63 @@ export default function ProductsPage() {
                     </p>
                 ) : (
                     <>
-                        <div className="flex flex-wrap justify-center gap-2.5 mb-10">
-                            <button className={chipClass(filter === "all")} onClick={() => setFilter("all")}>
-                                {lang === "vi" ? "Tất cả" : "All"}
-                            </button>
-                            {groups.map((g) => (
-                                <button key={g.id} className={chipClass(filter === g.id)} onClick={() => setFilter(g.id)}>
-                                    {g.name}
-                                </button>
-                            ))}
-                        </div>
+                        <ProductControlsBar
+                            query={query}
+                            onQueryChange={setQuery}
+                            categories={categoryOptions}
+                            activeCategory={filter}
+                            onCategoryChange={setFilter}
+                            sort={sort}
+                            onSortChange={setSort}
+                        />
 
-                        {visibleGroups.map((g) => (
-                            <section key={g.id} className="mb-12">
-                                {filter === "all" && (
-                                    <h2 className="text-xl font-bold mb-6 text-stone-700">{g.name}</h2>
-                                )}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {g.items.map((d) => (
-                                        <DeviceCard
-                                            key={d._id}
-                                            device={d}
-                                            onOpen={setSelected}
-                                            onContact={openContact}
-                                            onEdit={admin ? openEdit : undefined}
-                                            onDelete={admin ? deleteDevice : undefined}
-                                        />
-                                    ))}
-                                </div>
-                            </section>
-                        ))}
+                        {visibleDevices.length === 0 ? (
+                            <div className="bg-white rounded-3xl border border-stone-200/80 py-16 px-6 text-center shadow-sm">
+                                <p className="text-stone-600 mb-4">
+                                    {lang === "vi"
+                                        ? "Không tìm thấy sản phẩm phù hợp."
+                                        : "No matching products found."}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={resetFilters}
+                                    className="inline-flex items-center justify-center bg-green-600 hover:bg-green-700 text-white text-[13px] font-bold px-5 py-2 rounded-full transition-colors cursor-pointer"
+                                >
+                                    {lang === "vi" ? "Đặt lại bộ lọc" : "Reset filters"}
+                                </button>
+                            </div>
+                        ) : admin ? (
+                            <DeviceTable
+                                devices={visibleDevices}
+                                totalCount={devices.length}
+                                categories={categories}
+                                onPreview={setSelected}
+                                onEdit={openEdit}
+                                onDelete={deleteDevice}
+                            />
+                        ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {visibleDevices.map((d) => (
+                                    <DeviceCard
+                                        key={d._id}
+                                        device={d}
+                                        categoryLabel={getDeviceCategoryName(d, categories, lang)}
+                                        onOpen={setSelected}
+                                        onContact={openContact}
+                                    />
+                                ))}
+                            </div>
+                        )}
                     </>
                 )}
             </div>
-            <DeviceDetailModal device={selected} onClose={closeDetail} onContact={openContact} active={!contactOpen} />
+            <DeviceDetailModal
+                device={selected}
+                categories={categories}
+                onClose={closeDetail}
+                onContact={openContact}
+                active={!contactOpen}
+            />
             <ContactModal open={contactOpen} onClose={closeContact} />
             {admin && (
                 <>

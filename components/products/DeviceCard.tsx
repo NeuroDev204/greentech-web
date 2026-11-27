@@ -1,12 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import { Pencil, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
+import { getDeviceDisplayName, getDeviceShortDesc } from "@/lib/deviceCatalog";
+import DeviceThumb from "./DeviceThumb";
 
 interface DeviceCardProps {
   device: Device;
+  categoryLabel?: string;
   onOpen: (device: Device) => void;
   onContact: () => void;
   /** Admin-only controls: both must be given for the edit/delete icons to render. */
@@ -14,10 +16,17 @@ interface DeviceCardProps {
   onDelete?: (device: Device) => void;
 }
 
-export default function DeviceCard({ device, onOpen, onContact, onEdit, onDelete }: DeviceCardProps) {
+export default function DeviceCard({
+  device,
+  categoryLabel,
+  onOpen,
+  onContact,
+  onEdit,
+  onDelete,
+}: DeviceCardProps) {
   const { lang } = useI18n();
-  const name = lang === "vi" ? device.nameVi : device.nameEn;
-  const shortDesc = lang === "vi" ? device.shortDescVi : device.shortDescEn;
+  const name = getDeviceDisplayName(device, lang);
+  const shortDesc = getDeviceShortDesc(device, lang);
 
   return (
     <div
@@ -58,9 +67,18 @@ export default function DeviceCard({ device, onOpen, onContact, onEdit, onDelete
           </button>
         </div>
       )}
-      <div className="relative h-48 w-full mb-4 bg-stone-100 rounded-2xl overflow-hidden flex items-center justify-center">
-        {device.imgSrc && (
-          <Image src={device.imgSrc} alt={name} fill className="object-contain p-2" sizes="(max-width: 640px) 100vw, 350px" />
+      <div className="relative mb-4">
+        <DeviceThumb
+          src={device.imgSrc}
+          alt={name}
+          className="h-48 w-full rounded-2xl"
+          sizes="(max-width: 640px) 100vw, 350px"
+          iconSize={28}
+        />
+        {categoryLabel && (
+          <span className="absolute top-2.5 left-2.5 z-10 bg-white/95 text-green-800 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
+            {categoryLabel}
+          </span>
         )}
       </div>
       <h4 className="text-[16px] font-bold text-stone-800 mb-1">{name}</h4>
