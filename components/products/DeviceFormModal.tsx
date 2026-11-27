@@ -6,6 +6,7 @@ import { Device, DeviceCategory } from "@/lib/devices";
 import { ApiError, SESSION_MSG, adminApi } from "@/lib/adminApi";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { ErrorBox, inputCls, labelCls } from "@/components/products/adminUi";
+import ImageCropModal from "@/components/products/ImageCropModal";
 
 interface FormState {
   nameVi: string;
@@ -42,6 +43,8 @@ interface Props {
 export default function DeviceFormModal({ open, device, categories, onClose, onSaved, onUnauthorized }: Props) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [file, setFile] = useState<File | null>(null);
+  const [cropSrc, setCropSrc] = useState<File | null>(null);
+  const [original, setOriginal] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -67,6 +70,8 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
         : emptyForm,
     );
     setFile(null);
+    setOriginal(null);
+    setCropSrc(null);
     setFormError("");
   }, [open, device]);
 
@@ -89,7 +94,7 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !cropSrc) close();
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -98,7 +103,7 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, close]);
+  }, [open, close, cropSrc]);
 
   const setField = (k: keyof FormState) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -214,8 +219,19 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
               <label className="flex items-center gap-2 text-xs font-bold text-stone-600 bg-stone-50 border border-dashed border-stone-300 hover:border-green-600 rounded-xl px-4 py-3 cursor-pointer">
                 <Upload className="w-4 h-4" />
                 {file ? file.name : "Chọn ảnh"}
-                <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  if (!f) return;
+                  setOriginal(f);
+                  setCropSrc(f);
+                }} />
               </label>
+              {original && (
+                <button type="button" onClick={() => setCropSrc(original)} className="text-xs font-bold text-green-700 hover:underline cursor-pointer">
+                  Cắt lại
+                </button>
+              )}
             </div>
           </div>
           <div className="flex justify-end gap-3 pt-2">
@@ -227,6 +243,16 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
             </button>
           </div>
         </form>
+        {cropSrc && (
+          <ImageCropModal
+            file={cropSrc}
+            onCancel={() => setCropSrc(null)}
+            onApply={(f) => {
+              setFile(f);
+              setCropSrc(null);
+            }}
+          />
+        )}
       </div>
     </div>
   );
