@@ -143,11 +143,11 @@ export default function ImportModal({ open, onClose, onImported }: Props) {
           <div className="rounded-2xl bg-stone-50 border border-stone-200/80 p-4 text-[12px] text-stone-600 space-y-1.5">
             <p>
               <span className="font-bold text-stone-800">Cột bắt buộc (sheet đầu tiên, dòng 1):</span>{" "}
-              STT, Hãng, Tên sản phẩm, Công suất (kW), Pha, Loại inverter, Giá nhập (VNĐ). Tệp .xlsx tối đa 5 MB.
+              STT, Hãng, Tên sản phẩm, Công suất (kW), Pha, Loại inverter, Giá nhập (VNĐ); thêm cột "Mã" nếu muốn (tuỳ chọn). Tệp .xlsx tối đa 5 MB.
             </p>
             <p className="text-amber-800 font-medium">
-              Lưu ý: Khoá nhận diện là <span className="font-bold">Hãng + Tên sản phẩm</span>. Nếu bạn đã đổi tên hoặc
-              đổi hãng sản phẩm trong quản trị, lần nhập Excel sau sẽ coi dòng trong tệp là sản phẩm mới.
+              Lưu ý: sản phẩm được nhận diện theo <span className="font-bold">Hãng + Tên sản phẩm trong tệp</span>. Tên hiển thị trên web tự ghép thành
+              "Biến tần + Loại + Hãng + Công suất + Mã". Có cột "Mã" thì mã trong tệp được dùng; không có thì giữ mã đang có (sản phẩm mới tự tách mã từ tên).
             </p>
           </div>
 

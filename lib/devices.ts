@@ -79,6 +79,8 @@ export interface Device {
   category: DeviceCategory | null;
   brand?: BrandRef | null;
   specs?: InverterSpecs | null;
+  /** "Mã" of a composed inverter name; empty for other devices. */
+  modelCode?: string;
   createdAt: string;
 }
 

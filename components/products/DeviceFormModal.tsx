@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { X, Upload, AlertTriangle, Languages, Plus } from "lucide-react";
 import { Brand, Device, DeviceCategory, formatPrice, formatVnd } from "@/lib/devices";
 import { ApiError, ApiWarning, apiRequest } from "@/lib/api";
+import { composeInverterName } from "@/lib/inverterName";
 import { resizeImage } from "@/lib/resizeImage";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { useNotify } from "@/components/ui/NotifyProvider";
@@ -11,6 +12,7 @@ import { inputCls, labelCls } from "@/components/products/adminUi";
 
 interface FormState {
   nameVi: string;
+  modelCode: string;
   costPrice: string;
   category: string;
   brand: string;
@@ -23,6 +25,7 @@ interface FormState {
 
 const emptyForm: FormState = {
   nameVi: "",
+  modelCode: "",
   costPrice: "",
   category: "",
   brand: "",
@@ -36,6 +39,7 @@ const emptyForm: FormState = {
 // server field name -> input element id (used to focus the first invalid input)
 const FIELD_IDS: Record<string, string> = {
   nameVi: "df-nameVi",
+  modelCode: "df-modelCode",
   category: "df-category",
   brand: "df-brand",
   costPrice: "df-costPrice",
@@ -103,6 +107,7 @@ export default function DeviceFormModal({
       device
         ? {
             nameVi: device.nameVi,
+            modelCode: device.modelCode ?? "",
             costPrice: device.costPrice !== null && device.costPrice !== undefined ? String(device.costPrice) : "",
             category: device.category?._id ?? "",
             brand: device.brand?._id ?? "",
@@ -236,7 +241,8 @@ export default function DeviceFormModal({
     e.preventDefault();
     if (submittingRef.current) return;
     const errors: Record<string, string> = {};
-    if (!form.nameVi.trim()) errors.nameVi = "Vui lòng nhập tên thiết bị.";
+    if (!isInverter && !form.nameVi.trim()) errors.nameVi = "Vui lòng nhập tên thiết bị.";
+    if (isInverter && !form.modelCode.trim()) errors.modelCode = "Vui lòng nhập mã sản phẩm.";
     if (!form.category) errors.category = "Vui lòng chọn danh mục.";
     if (!form.brand) errors.brand = "Vui lòng chọn hãng.";
     if (!device && !file) errors.image = "Vui lòng chọn ảnh thiết bị.";
@@ -266,6 +272,7 @@ export default function DeviceFormModal({
     fd.append("brand", form.brand);
     fd.append("costPrice", costPrice);
     if (isInverter) {
+      fd.append("modelCode", form.modelCode.trim());
       fd.append("powerKw", form.powerKw.trim().replace(",", "."));
       fd.append("phase", form.phase.trim());
       fd.append("inverterType", form.inverterType.trim());
@@ -330,11 +337,25 @@ export default function DeviceFormModal({
             Chỉ cần nhập tiếng Việt — hệ thống tự dịch sang tiếng Anh khi lưu.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label htmlFor="df-nameVi" className={labelCls}>Tên thiết bị <span className="text-red-500">*</span></label>
-              <input id="df-nameVi" className={inputCls} value={form.nameVi} onChange={setField("nameVi")} aria-invalid={invalid("nameVi")} aria-describedby={describedBy("nameVi")} />
-              <FieldError id="df-nameVi" message={fieldErrors.nameVi} />
-            </div>
+            {isInverter ? (
+              <div className="sm:col-span-2">
+                <label htmlFor="df-modelCode" className={labelCls}>Mã sản phẩm <span className="text-red-500">*</span></label>
+                <input id="df-modelCode" className={inputCls} value={form.modelCode} onChange={setField("modelCode")} placeholder="VD: SUN-5K-G05P1-EU-AM2" aria-invalid={invalid("modelCode")} aria-describedby={describedBy("modelCode")} />
+                <FieldError id="df-modelCode" message={fieldErrors.modelCode} />
+                <p className="mt-1.5 pl-0.5 text-[12px] text-stone-500">
+                  Tên hiển thị (tự ghép):{" "}
+                  <span className="font-semibold text-stone-700">
+                    {composeInverterName(form.inverterType, brands.find((b) => b._id === form.brand)?.name ?? "", form.powerKw, form.modelCode)}
+                  </span>
+                </p>
+              </div>
+            ) : (
+              <div className="sm:col-span-2">
+                <label htmlFor="df-nameVi" className={labelCls}>Tên thiết bị <span className="text-red-500">*</span></label>
+                <input id="df-nameVi" className={inputCls} value={form.nameVi} onChange={setField("nameVi")} aria-invalid={invalid("nameVi")} aria-describedby={describedBy("nameVi")} />
+                <FieldError id="df-nameVi" message={fieldErrors.nameVi} />
+              </div>
+            )}
             <div>
               <label htmlFor="df-category" className={labelCls}>Danh mục <span className="text-red-500">*</span></label>
               <select id="df-category" className={inputCls} value={form.category} onChange={setField("category")} aria-invalid={invalid("category")} aria-describedby={describedBy("category")}>
