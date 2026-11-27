@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Pencil, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
 
@@ -8,9 +9,12 @@ interface DeviceCardProps {
   device: Device;
   onOpen: (device: Device) => void;
   onContact: () => void;
+  /** Admin-only controls: both must be given for the edit/delete icons to render. */
+  onEdit?: (device: Device) => void;
+  onDelete?: (device: Device) => void;
 }
 
-export default function DeviceCard({ device, onOpen, onContact }: DeviceCardProps) {
+export default function DeviceCard({ device, onOpen, onContact, onEdit, onDelete }: DeviceCardProps) {
   const { lang } = useI18n();
   const name = lang === "vi" ? device.nameVi : device.nameEn;
   const shortDesc = lang === "vi" ? device.shortDescVi : device.shortDescEn;
@@ -28,6 +32,32 @@ export default function DeviceCard({ device, onOpen, onContact }: DeviceCardProp
       }}
       className="group flex flex-col text-left rounded-[2rem] overflow-hidden bg-white hover:-translate-y-1.5 transition-all p-6 relative cursor-pointer shadow-sm"
     >
+      {onEdit && onDelete && (
+        <div className="absolute top-3 right-3 z-10 flex gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(device);
+            }}
+            aria-label={lang === "vi" ? "Sửa thiết bị" : "Edit device"}
+            className="p-2 rounded-full bg-white/90 text-stone-600 hover:text-green-700 shadow cursor-pointer"
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(device);
+            }}
+            aria-label={lang === "vi" ? "Xóa thiết bị" : "Delete device"}
+            className="p-2 rounded-full bg-white/90 text-red-500 hover:bg-red-50 shadow cursor-pointer"
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      )}
       <div className="relative h-48 w-full mb-4 bg-stone-100 rounded-2xl overflow-hidden flex items-center justify-center">
         {device.imgSrc && (
           <Image src={device.imgSrc} alt={name} fill className="object-contain p-2" sizes="(max-width: 640px) 100vw, 350px" />

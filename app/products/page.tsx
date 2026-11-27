@@ -1,11 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, Tags } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { API_BASE_URL, Device, DeviceCategory } from "@/lib/devices";
 import DeviceCard from "@/components/products/DeviceCard";
 import DeviceDetailModal from "@/components/products/DeviceDetailModal";
 import ContactModal from "@/components/products/ContactModal";
+import DeviceFormModal from "@/components/products/DeviceFormModal";
+import CategoryManagerModal from "@/components/products/CategoryManagerModal";
+import { ErrorBox } from "@/components/products/adminUi";
+import { useAuth } from "@/lib/auth";
+import { ApiError, SESSION_MSG, adminApi } from "@/lib/adminApi";
 
 const OTHER_ID = "__other__";
 
@@ -26,6 +32,11 @@ export default function ProductsPage() {
     const [filter, setFilter] = useState<string>("all");
     const [selected, setSelected] = useState<Device | null>(null);
     const [contactOpen, setContactOpen] = useState(false);
+    const { admin, expire } = useAuth();
+    const [formOpen, setFormOpen] = useState(false);
+    const [editing, setEditing] = useState<Device | null>(null);
+    const [catOpen, setCatOpen] = useState(false);
+    const [adminError, setAdminError] = useState("");
 
     useEffect(() => {
         let cancelled = false;
@@ -49,6 +60,67 @@ export default function ProductsPage() {
             cancelled = true;
         };
     }, []);
+
+    const reload = useCallback(async () => {
+        try {
+            const [cats, devs] = await Promise.all([
+                fetchList<DeviceCategory>("/device-categories"),
+                fetchList<Device>("/devices"),
+            ]);
+            setCategories(cats);
+            setDevices(devs);
+            setError(false);
+        } catch (err) {
+            console.error(err);
+        }
+    }, []);
+
+    // Signing out (or a 401) closes every admin modal and clears admin messages.
+    useEffect(() => {
+        if (!admin) {
+            setFormOpen(false);
+            setCatOpen(false);
+        }
+    }, [admin]);
+
+    const handleUnauthorized = useCallback(() => {
+        expire();
+        setAdminError(SESSION_MSG);
+    }, [expire]);
+
+    const openAdd = () => {
+        setAdminError("");
+        setEditing(null);
+        setFormOpen(true);
+    };
+    const openEdit = useCallback((d: Device) => {
+        setAdminError("");
+        setEditing(d);
+        setFormOpen(true);
+    }, []);
+    const closeForm = useCallback(() => setFormOpen(false), []);
+    const closeCats = useCallback(() => setCatOpen(false), []);
+    const afterSave = useCallback(() => {
+        setFormOpen(false);
+        reload();
+    }, [reload]);
+
+    const deleteDevice = useCallback(
+        async (d: Device) => {
+            const label = lang === "vi" ? d.nameVi : d.nameEn || d.nameVi;
+            if (!confirm(lang === "vi" ? `Xóa thiết bị "${label}"?` : `Delete device "${label}"?`)) return;
+            setAdminError("");
+            try {
+                await adminApi(`/devices/${d._id}`, { method: "DELETE" });
+                if (selected?._id === d._id) setSelected(null);
+                await reload();
+            } catch (err) {
+                if (err instanceof ApiError && err.status === 401) handleUnauthorized();
+                else setAdminError(err instanceof Error ? err.message : "Error");
+            }
+        },
+        [lang, reload, selected, handleUnauthorized]
+    );
 
     const catName = useCallback(
         (c: DeviceCategory) => (lang === "vi" ? c.nameVi : c.nameEn),
@@ -86,6 +158,42 @@ export default function ProductsPage() {
                     {lang === "vi" ? "Sản phẩm" : "Products"}
                 </h1>
 
+                {admin && (
+                    <div className="mb-8 space-y-4">
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                            <button
+                                type="button"
+                                onClick={openAdd}
+                                disabled={categories.length === 0}
+                                className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-bold px-5 py-2.5 rounded-full cursor-pointer transition-colors"
+                            >
+                                <Plus size={16} />
+                                {lang === "vi" ? "Thêm thiết bị" : "Add device"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setCatOpen(true)}
+                                className="inline-flex items-center gap-2 bg-white text-stone-700 hover:text-green-700 text-[13px] font-bold px-5 py-2.5 rounded-full shadow-sm cursor-pointer transition-colors"
+                            >
+                                <Tags size={16} />
+                                {lang === "vi" ? "Quản lý danh mục" : "Manage categories"}
+                            </button>
+                        </div>
+                        {categories.length === 0 && !loading && (
+                            <p className="text-center text-xs text-amber-700">
+                                {lang === "vi"
+                                    ? "Hãy tạo ít nhất một danh mục trước khi thêm thiết bị."
+                                    : "Create at least one category before adding devices."}
+                            </p>
+                        )}
+                    </div>
+                )}
+                {adminError && (
+                    <div className="mb-8 max-w-xl mx-auto">
+                        <ErrorBox message={adminError} />
+                    </div>
+                )}
+
                 {loading ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {[1, 2, 3].map((n) => (
@@ -122,7 +230,14 @@ export default function ProductsPage() {
                                 )}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                                     {g.items.map((d) => (
-                                        <DeviceCard key={d._id} device={d} onOpen={setSelected} onContact={openContact} />
+                                        <DeviceCard
+                                            key={d._id}
+                                            device={d}
+                                            onOpen={setSelected}
+                                            onContact={openContact}
+                                            onEdit={admin ? openEdit : undefined}
+                                            onDelete={admin ? deleteDevice : undefined}
+                                        />
                                     ))}
                                 </div>
                             </section>
@@ -132,6 +247,25 @@ export default function ProductsPage() {
             </div>
             <DeviceDetailModal device={selected} onClose={closeDetail} onContact={openContact} active={!contactOpen} />
             <ContactModal open={contactOpen} onClose={closeContact} />
+            {admin && (
+                <>
+                    <DeviceFormModal
+                        open={formOpen}
+                        device={editing}
+                        categories={categories}
+                        onClose={closeForm}
+                        onSaved={afterSave}
+                        onUnauthorized={handleUnauthorized}
+                    />
+                    <CategoryManagerModal
+                        open={catOpen}
+                        categories={categories}
+                        onClose={closeCats}
+                        onChanged={reload}
+                        onUnauthorized={handleUnauthorized}
+                    />
+                </>
+            )}
         </div>
     );
 }
