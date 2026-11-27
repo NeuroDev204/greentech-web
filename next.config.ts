@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   images: {
+    // Next 16 refuses to optimize images served from localhost/private IPs (the dev MinIO at
+    // localhost:9000). Allow that in development only; production images come from https://img.gtsol.vn.
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
     remotePatterns: [
       {
         protocol: "https",
