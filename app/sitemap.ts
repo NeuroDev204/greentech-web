@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 const BASE_URL = "https://gtsol.vn";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", "/services", "/solutions", "/about", "/contact"];
+  const routes = ["", "/services", "/solutions", "/products", "/chemitek", "/about", "/contact"];
 
   return routes.map((path) => ({
     url: `${BASE_URL}${path}`,

@@ -25,7 +25,7 @@ interface WebProduct extends Product {
     category: "removal" | "coating";
 }
 
-export default function ProductsPage() {
+export default function ChemitekPage() {
     const { t, lang } = useI18n();
     const [rawProducts, setRawProducts] = useState<RawProduct[]>([]);
     const [loading, setLoading] = useState(true);
