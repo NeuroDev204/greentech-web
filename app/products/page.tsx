@@ -67,7 +67,9 @@ function ProductsContent() {
         try {
             setCategories(await adminApi<DeviceCategory[]>("/device-categories"));
         } catch (err) {
-            console.error(err);
+            // Not fatal: the list shows its own error box with a Retry button. warn (not error) so the
+            // Next dev overlay does not pop up just because the API is not running.
+            console.warn("Could not load categories:", err);
         } finally {
             setCategoriesLoaded(true);
         }
