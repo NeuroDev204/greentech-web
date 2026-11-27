@@ -4,6 +4,7 @@ import { I18nProvider } from "@/lib/i18n";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/lib/auth";
+import { NotifyProvider } from "@/components/ui/NotifyProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://gtsol.vn"),
@@ -39,9 +40,11 @@ export default function RootLayout({
       <body className="bg-white antialiased">
         <I18nProvider>
           <AuthProvider>
-            <Navbar />
-            <main className="min-h-screen">{children}</main>
-            <Footer />
+            <NotifyProvider>
+              <Navbar />
+              <main className="min-h-screen">{children}</main>
+              <Footer />
+            </NotifyProvider>
           </AuthProvider>
         </I18nProvider>
       </body>

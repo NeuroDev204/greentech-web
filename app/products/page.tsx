@@ -19,7 +19,7 @@ import DeviceFormModal from "@/components/products/DeviceFormModal";
 import CategoryManagerModal from "@/components/products/CategoryManagerModal";
 import { ErrorBox } from "@/components/products/adminUi";
 import { useAuth } from "@/lib/auth";
-import { ApiError, SESSION_MSG, adminApi } from "@/lib/adminApi";
+import { ApiError, SESSION_MSG, adminApi } from "@/lib/api";
 
 async function fetchList<T>(path: string): Promise<T[]> {
     const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store" });

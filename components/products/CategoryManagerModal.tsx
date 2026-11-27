@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Trash2, X, Check } from "lucide-react";
 import { DeviceCategory } from "@/lib/devices";
-import { ApiError, SESSION_MSG, adminApi } from "@/lib/adminApi";
+import { ApiError, SESSION_MSG, adminApi } from "@/lib/api";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { ErrorBox, inputCls } from "@/components/products/adminUi";
 

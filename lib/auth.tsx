@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
-import { API_BASE_URL } from "@/lib/devices";
+import { ApiError, apiRequest } from "@/lib/api";
 
 export interface AdminUser {
   _id: string;
@@ -33,12 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${API_BASE_URL}/auth/me`, { credentials: "include", cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const json = await res.json();
-        return json?.success && json.data ? (json.data as AdminUser) : null;
-      })
+    apiRequest<AdminUser>("/auth/me")
+      .then((res) => res.data ?? null)
       .catch(() => null)
       .then((user) => {
         if (cancelled) return;
@@ -52,26 +48,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/login`, {
+      const res = await apiRequest<AdminUser>("/auth/login", {
         method: "POST",
-        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        return (json?.message as string) || "Login failed";
-      }
-      setAdmin(json.data as AdminUser);
+      setAdmin(res.data);
       return null;
-    } catch {
-      return "Network error";
+    } catch (err) {
+      return err instanceof ApiError ? err.message : "Network error";
     }
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await fetch(`${API_BASE_URL}/auth/logout`, { method: "POST", credentials: "include" });
+      await apiRequest("/auth/logout", { method: "POST" });
     } catch {
       // Even if the call fails, drop the local admin state.
     }
