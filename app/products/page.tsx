@@ -3,8 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
+
 import ProductModal, { type Product } from "@/components/services/ProductModal";
 import { tagLabel } from "@/lib/tags";
 
@@ -65,9 +64,8 @@ export default function ProductsPage() {
     const coatings = products.filter((p) => p.category === "coating");
 
     return (
-        <div className="bg-[#f6f3ea] min-h-screen flex flex-col justify-between">
-            <Navbar />
-            <main className="flex-1 py-16 px-6 lg:px-8 max-w-7xl mx-auto w-full">
+        <div className="bg-[#f6f3ea] min-h-screen">
+            <div className="py-16 px-6 lg:px-8 max-w-7xl mx-auto w-full">
                 <h2 className="text-[36px] sm:text-[48px] font-black text-stone-800 tracking-tight text-center mb-12">
                     {lang === "vi" ? "Sản phẩm của chúng tôi" : "Our Products"}
                 </h2>
@@ -105,8 +103,7 @@ export default function ProductsPage() {
                         </div>
                     </>
                 )}
-            </main>
-            <Footer />
+            </div>
             <ProductModal product={activeProduct} onClose={() => setActiveAbbr(null)} />
         </div>
     );
