@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { X, Upload } from "lucide-react";
 import { Device, DeviceCategory } from "@/lib/devices";
 import { ApiError, SESSION_MSG, adminApi } from "@/lib/adminApi";
+import { resizeImage } from "@/lib/resizeImage";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { ErrorBox, inputCls, labelCls } from "@/components/products/adminUi";
 
@@ -214,7 +215,11 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
               <label className="flex items-center gap-2 text-xs font-bold text-stone-600 bg-stone-50 border border-dashed border-stone-300 hover:border-green-600 rounded-xl px-4 py-3 cursor-pointer">
                 <Upload className="w-4 h-4" />
                 {file ? file.name : "Chọn ảnh"}
-                <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  setFile(f ? await resizeImage(f) : null);
+                }} />
               </label>
             </div>
           </div>
