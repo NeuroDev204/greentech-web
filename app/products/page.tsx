@@ -16,9 +16,9 @@ import DeviceDetailModal from "@/components/products/DeviceDetailModal";
 import ContactModal from "@/components/products/ContactModal";
 import DeviceFormModal from "@/components/products/DeviceFormModal";
 import CategoryManagerModal from "@/components/products/CategoryManagerModal";
-import { ErrorBox } from "@/components/products/adminUi";
 import { useAuth } from "@/lib/auth";
-import { ApiError, SESSION_MSG, adminApi } from "@/lib/api";
+import { adminApi, apiRequest } from "@/lib/api";
+import { useNotify } from "@/components/ui/NotifyProvider";
 
 const GUEST_PAGE_SIZE = 12;
 const ADMIN_PAGE_SIZE = 20;
@@ -38,7 +38,8 @@ function ProductsContent() {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const { admin, expire } = useAuth();
+    const { admin } = useAuth();
+    const notify = useNotify();
 
     const query = useMemo(() => parseDeviceQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
     const queryRef = useRef(query);
@@ -54,7 +55,6 @@ function ProductsContent() {
     const [formOpen, setFormOpen] = useState(false);
     const [editing, setEditing] = useState<Device | null>(null);
     const [catOpen, setCatOpen] = useState(false);
-    const [adminError, setAdminError] = useState("");
 
     const loadCategories = useCallback(async () => {
         try {
@@ -116,18 +116,11 @@ function ProductsContent() {
         loadCategories();
     }, [reload, loadCategories]);
 
-    const handleUnauthorized = useCallback(() => {
-        expire();
-        setAdminError(SESSION_MSG);
-    }, [expire]);
-
     const openAdd = () => {
-        setAdminError("");
         setEditing(null);
         setFormOpen(true);
     };
     const openEdit = useCallback((d: Device) => {
-        setAdminError("");
         setEditing(d);
         setFormOpen(true);
     }, []);
@@ -141,18 +134,21 @@ function ProductsContent() {
     const deleteDevice = useCallback(
         async (d: Device) => {
             const label = lang === "vi" ? d.nameVi : d.nameEn || d.nameVi;
-            if (!confirm(lang === "vi" ? "Xóa thiết bị \"" + label + "\"?" : "Delete device \"" + label + "\"?")) return;
-            setAdminError("");
+            const ask =
+                lang === "vi"
+                    ? "Chuyển thiết bị \"" + label + "\" vào thùng rác? Bạn có thể khôi phục trong Thùng rác."
+                    : "Move device \"" + label + "\" to the trash? You can restore it from the Trash.";
+            if (!confirm(ask)) return;
             try {
-                await adminApi("/devices/" + d._id, { method: "DELETE" });
+                await apiRequest("/devices/" + d._id, { method: "DELETE" });
                 if (selected?._id === d._id) setSelected(null);
+                notify.success(lang === "vi" ? "Đã chuyển vào thùng rác." : "Moved to trash.");
                 refresh();
             } catch (err) {
-                if (err instanceof ApiError && err.status === 401) handleUnauthorized();
-                else setAdminError(err instanceof Error ? err.message : "Error");
+                notify.error(err);
             }
         },
-        [lang, refresh, selected, handleUnauthorized]
+        [lang, refresh, selected, notify]
     );
 
     const categoryOptions = useMemo(() => facetOptions(data?.facets.categories ?? [], lang), [data, lang]);
@@ -211,12 +207,6 @@ function ProductsContent() {
                     <h1 className="text-[36px] sm:text-[48px] font-black text-stone-800 tracking-tight text-center mb-8">
                         {lang === "vi" ? "Sản phẩm" : "Products"}
                     </h1>
-                )}
-
-                {adminError && (
-                    <div className="mb-6 max-w-xl mx-auto">
-                        <ErrorBox message={adminError} />
-                    </div>
                 )}
 
                 {!data && loading ? (
@@ -341,14 +331,13 @@ function ProductsContent() {
                         categories={categories}
                         onClose={closeForm}
                         onSaved={afterSave}
-                        onUnauthorized={handleUnauthorized}
+                        onRetranslated={refresh}
                     />
                     <CategoryManagerModal
                         open={catOpen}
                         categories={categories}
                         onClose={closeCats}
                         onChanged={refresh}
-                        onUnauthorized={handleUnauthorized}
                     />
                 </>
             )}

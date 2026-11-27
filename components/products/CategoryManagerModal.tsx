@@ -1,29 +1,30 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Pencil, Trash2, X, Check } from "lucide-react";
+import { Pencil, Trash2, X, Check, AlertTriangle, Languages } from "lucide-react";
 import { DeviceCategory } from "@/lib/devices";
-import { ApiError, SESSION_MSG, adminApi } from "@/lib/api";
+import { ApiError, ApiResult, apiRequest } from "@/lib/api";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
-import { ErrorBox, inputCls } from "@/components/products/adminUi";
+import { useNotify } from "@/components/ui/NotifyProvider";
+import { inputCls } from "@/components/products/adminUi";
 
 interface Props {
   open: boolean;
   categories: DeviceCategory[];
   onClose(): void;
-  /** Called after every successful add / rename / delete so the parent can refetch. */
+  /** Called after every successful add / rename / delete / retranslate so the parent can refetch. */
   onChanged(): void;
-  onUnauthorized(): void;
 }
 
-export default function CategoryManagerModal({ open, categories, onClose, onChanged, onUnauthorized }: Props) {
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+export default function CategoryManagerModal({ open, categories, onClose, onChanged }: Props) {
+  const notify = useNotify();
   const [newVi, setNewVi] = useState("");
-  const [newEn, setNewEn] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [editVi, setEditVi] = useState("");
-  const [editEn, setEditEn] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
   const busyRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
@@ -31,9 +32,8 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   useEffect(() => {
     if (!open) return;
     setNewVi("");
-    setNewEn("");
     setEditId(null);
-    setError("");
+    setNameError("");
   }, [open]);
 
   const close = useCallback(() => {
@@ -55,21 +55,38 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
     };
   }, [open, close]);
 
+  const retranslate = useCallback(
+    async (id: string) => {
+      try {
+        const res = await apiRequest<DeviceCategory>("/device-categories/" + id + "/translate", { method: "POST" });
+        const failed = res.warnings.find((w) => w.code === "TRANSLATION_FAILED");
+        if (failed) notify.warn(failed.message, { label: "Dịch lại", run: () => void retranslate(id) });
+        else notify.success("Đã dịch lại sang tiếng Anh.");
+        onChanged();
+      } catch (err) {
+        notify.error(err, { onRetry: () => void retranslate(id) });
+      }
+    },
+    [notify, onChanged],
+  );
+
+  const afterSave = (res: ApiResult<DeviceCategory>, doneText: string) => {
+    const failed = res.warnings.find((w) => w.code === "TRANSLATION_FAILED");
+    if (failed) notify.warn(failed.message, { label: "Dịch lại", run: () => void retranslate(res.data._id) });
+    else notify.success(doneText);
+  };
+
   const run = async (action: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    setError("");
+    setNameError("");
     try {
       await action();
       onChanged();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setError(SESSION_MSG);
-        onUnauthorized();
-      } else {
-        setError(err instanceof Error ? err.message : "Đã xảy ra lỗi");
-      }
+      if (err instanceof ApiError && err.fields.nameVi) setNameError(err.fields.nameVi);
+      else notify.error(err);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -79,30 +96,32 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   const add = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
-      await adminApi("/device-categories", {
+      const res = await apiRequest<DeviceCategory>("/device-categories", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nameVi: newVi.trim(), nameEn: newEn.trim() }),
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ nameVi: newVi.trim() }),
       });
       setNewVi("");
-      setNewEn("");
+      afterSave(res, "Đã thêm danh mục.");
     });
   };
 
   const save = (id: string) =>
     run(async () => {
-      await adminApi(`/device-categories/${id}`, {
+      const res = await apiRequest<DeviceCategory>("/device-categories/" + id, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nameVi: editVi.trim(), nameEn: editEn.trim() }),
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ nameVi: editVi.trim() }),
       });
       setEditId(null);
+      afterSave(res, "Đã đổi tên danh mục.");
     });
 
   const remove = (c: DeviceCategory) => {
-    if (!confirm(`Xóa danh mục "${c.nameVi}"?`)) return;
+    if (!confirm("Chuyển danh mục \"" + c.nameVi + "\" vào thùng rác?")) return;
     run(async () => {
-      await adminApi(`/device-categories/${c._id}`, { method: "DELETE" });
+      await apiRequest("/device-categories/" + c._id, { method: "DELETE" });
+      notify.success("Đã chuyển danh mục vào thùng rác.");
     });
   };
 
@@ -118,41 +137,58 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
           </button>
         </div>
         <div className="p-8 space-y-5">
-          {error && <ErrorBox message={error} />}
+          <p className="text-[12px] text-stone-500">Chỉ cần nhập tên tiếng Việt — hệ thống tự dịch sang tiếng Anh.</p>
           {categories.length === 0 && <p className="text-xs text-stone-400">Chưa có danh mục nào. Hãy tạo danh mục trước khi thêm thiết bị.</p>}
           <ul className="divide-y divide-stone-100">
             {categories.map((c) =>
               editId === c._id ? (
                 <li key={c._id} className="py-2.5 flex flex-wrap items-center gap-2">
-                  <input className={`${inputCls} flex-1 min-w-[140px]`} value={editVi} onChange={(e) => setEditVi(e.target.value)} placeholder="Tên (VI)" aria-label="Tên danh mục (VI)" />
-                  <input className={`${inputCls} flex-1 min-w-[140px]`} value={editEn} onChange={(e) => setEditEn(e.target.value)} placeholder="Name (EN)" aria-label="Category name (EN)" />
+                  <input className={inputCls + " flex-1 min-w-[160px]"} value={editVi} onChange={(e) => { setEditVi(e.target.value); setNameError(""); }} placeholder="Tên danh mục" aria-label="Tên danh mục" aria-invalid={nameError ? true : undefined} />
                   <button type="button" disabled={busy || !editVi.trim()} onClick={() => save(c._id)} className="p-2 rounded-full text-green-700 hover:bg-green-50 disabled:opacity-50 cursor-pointer" aria-label="Lưu">
                     <Check className="w-4 h-4" />
                   </button>
-                  <button type="button" disabled={busy} onClick={() => setEditId(null)} className="p-2 rounded-full text-stone-400 hover:bg-stone-100 cursor-pointer" aria-label="Hủy">
+                  <button type="button" disabled={busy} onClick={() => { setEditId(null); setNameError(""); }} className="p-2 rounded-full text-stone-400 hover:bg-stone-100 cursor-pointer" aria-label="Hủy">
                     <X className="w-4 h-4" />
                   </button>
+                  {nameError && <p role="alert" className="basis-full text-[11px] font-semibold text-red-600 pl-1">{nameError}</p>}
                 </li>
               ) : (
                 <li key={c._id} className="py-2.5 flex items-center gap-3 text-sm">
-                  <span className="font-semibold text-stone-800">{c.nameVi}</span>
-                  <span className="text-stone-400 text-xs flex-1">{c.nameEn}</span>
-                  <button type="button" disabled={busy} onClick={() => { setEditId(c._id); setEditVi(c.nameVi); setEditEn(c.nameEn); setError(""); }} className="p-2 rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-50 cursor-pointer" aria-label="Sửa danh mục">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-stone-800 truncate">
+                      {c.nameVi} <span className="text-stone-400 font-normal text-xs">({c.deviceCount ?? 0} thiết bị)</span>
+                    </div>
+                    {c.enStatus === "failed" || !c.nameEn ? (
+                      <div className="text-xs text-amber-700 flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Chưa dịch được sang tiếng Anh
+                        <button type="button" disabled={busy} onClick={() => void retranslate(c._id)} className="inline-flex items-center gap-1 font-bold underline disabled:opacity-50 cursor-pointer">
+                          <Languages className="w-3.5 h-3.5" />
+                          Dịch lại
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-stone-400 truncate">{c.nameEn}</div>
+                    )}
+                  </div>
+                  <button type="button" disabled={busy} onClick={() => { setEditId(c._id); setEditVi(c.nameVi); setNameError(""); }} className="p-2 rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-50 cursor-pointer" aria-label="Sửa danh mục" title="Đổi tên">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button type="button" disabled={busy} onClick={() => remove(c)} className="p-2 rounded-full text-red-500 hover:bg-red-50 disabled:opacity-50 cursor-pointer" aria-label="Xóa danh mục">
+                  <button type="button" disabled={busy} onClick={() => remove(c)} className="p-2 rounded-full text-red-500 hover:bg-red-50 disabled:opacity-50 cursor-pointer" aria-label="Chuyển danh mục vào thùng rác" title="Chuyển vào thùng rác">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </li>
               ),
             )}
           </ul>
-          <form onSubmit={add} className="flex flex-wrap items-center gap-2">
-            <input className={`${inputCls} flex-1 min-w-[160px]`} value={newVi} onChange={(e) => setNewVi(e.target.value)} placeholder="Tên danh mục (VI) *" aria-label="Tên danh mục (VI)" required />
-            <input className={`${inputCls} flex-1 min-w-[160px]`} value={newEn} onChange={(e) => setNewEn(e.target.value)} placeholder="Category name (EN)" aria-label="Category name (EN)" />
-            <button type="submit" disabled={busy || !newVi.trim()} className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 rounded-xl cursor-pointer transition-all">
-              Thêm danh mục
-            </button>
+          <form onSubmit={add} className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <input className={inputCls + " flex-1 min-w-[200px]"} value={newVi} onChange={(e) => { setNewVi(e.target.value); setNameError(""); }} placeholder="Tên danh mục *" aria-label="Tên danh mục mới" aria-invalid={nameError && editId === null ? true : undefined} required />
+              <button type="submit" disabled={busy || !newVi.trim()} className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 rounded-xl cursor-pointer transition-all">
+                Thêm danh mục
+              </button>
+            </div>
+            {nameError && editId === null && <p role="alert" className="text-[11px] font-semibold text-red-600 pl-1">{nameError}</p>}
           </form>
         </div>
       </div>

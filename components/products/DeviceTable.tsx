@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, Pencil, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
 import {
@@ -57,7 +57,18 @@ export default function DeviceTable({
                       {categoryName}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 font-bold text-stone-900">{name}</td>
+                  <td className="py-3.5 px-4 font-bold text-stone-900">
+                    {name}
+                    {device.enStatus === "failed" && (
+                      <AlertTriangle
+                        size={14}
+                        className="inline-block ml-1.5 -mt-0.5 text-amber-600"
+                        aria-label={lang === "vi" ? "Chưa dịch được sang tiếng Anh" : "English translation missing"}
+                      >
+                        <title>{lang === "vi" ? "Chưa dịch được sang tiếng Anh" : "English translation missing"}</title>
+                      </AlertTriangle>
+                    )}
+                  </td>
                   <td className="py-3.5 px-4">
                     <DeviceThumb
                       src={device.imgSrc}

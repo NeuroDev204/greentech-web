@@ -2,9 +2,6 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost
 
 const DEFAULT_TIMEOUT_MS = 15000;
 
-/** Shown (and used as the 401 popup text) when the admin session is gone. */
-export const SESSION_MSG = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
-
 export interface ApiErrorExtra {
   fields?: Record<string, string>;
   details?: Record<string, unknown>;
