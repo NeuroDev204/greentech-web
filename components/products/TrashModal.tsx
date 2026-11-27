@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, Search, Trash2, X } from "lucide-react";
 import { TrashCategory, TrashDevice, TrashPage } from "@/lib/devices";
 import { apiRequest } from "@/lib/api";
+import { lastPageIfPast } from "@/lib/pagination";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { useNotify } from "@/components/ui/NotifyProvider";
 import Pagination from "@/components/products/Pagination";
@@ -88,6 +89,12 @@ export default function TrashModal({ open, onClose, onChanged }: Props) {
     }
     return () => controller.abort();
   }, [open, tab, page, query, tick, notify]);
+
+  // restoring/purging the last item of the final page leaves that page empty: step back instead of showing "empty"
+  useEffect(() => {
+    const last = devices ? lastPageIfPast(devices.page, devices.totalPages) : null;
+    if (last !== null) setPage(last);
+  }, [devices]);
 
   const close = useCallback(() => {
     if (busyRef.current) return;

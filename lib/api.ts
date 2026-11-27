@@ -51,6 +51,20 @@ interface Envelope<T> {
   requestId?: string;
 }
 
+/** AbortSignal.any with a fallback for browsers that predate it (Chrome < 116, Safari < 17.4). */
+function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const controller = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) {
+      controller.abort(s.reason);
+      break;
+    }
+    s.addEventListener("abort", () => controller.abort(s.reason), { once: true });
+  }
+  return controller.signal;
+}
+
 /**
  * Calls the API with cookies, a 15 s timeout and the coded error envelope. Failures throw ApiError;
  * an abort requested by the caller (init.signal) is rethrown untouched so stale requests can be ignored.
@@ -58,7 +72,7 @@ interface Envelope<T> {
 export async function apiRequest<T = unknown>(path: string, init: ApiInit = {}): Promise<ApiResult<T>> {
   const { timeoutMs = DEFAULT_TIMEOUT_MS, signal: callerSignal, ...rest } = init;
   const timeout = AbortSignal.timeout(timeoutMs);
-  const signal = callerSignal ? AbortSignal.any([timeout, callerSignal]) : timeout;
+  const signal = callerSignal ? anySignal([timeout, callerSignal]) : timeout;
 
   let res: Response;
   try {

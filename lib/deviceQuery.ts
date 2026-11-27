@@ -21,6 +21,7 @@ export interface CategoryOption {
 }
 
 const MAX_Q = 100;
+const MAX_PAGE = 1_000_000; // the API rejects anything larger
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Reads the URL, replacing anything hand-edited into nonsense with the default. */
@@ -32,7 +33,7 @@ export function parseDeviceQuery(sp: URLSearchParams): DeviceQuery {
     q: (sp.get("q") ?? "").trim().slice(0, MAX_Q),
     category: UUID_RE.test(category) ? category.toLowerCase() : "",
     sort: (SORTS as string[]).includes(sort) ? (sort as SortOrder) : DEFAULT_QUERY.sort,
-    page: /^\d+$/.test(page) && Number(page) >= 1 ? Number(page) : 1,
+    page: /^\d+$/.test(page) && Number(page) >= 1 && Number(page) <= MAX_PAGE ? Number(page) : 1,
   };
 }
 

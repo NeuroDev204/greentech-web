@@ -8,6 +8,8 @@ import { Device, DeviceCategory } from "@/lib/devices";
 import { getDeviceCategoryName } from "@/lib/deviceCatalog";
 import { DEFAULT_QUERY, DeviceQuery, facetOptions, parseDeviceQuery, toSearchParams } from "@/lib/deviceQuery";
 import { useDeviceList } from "@/lib/useDeviceList";
+import { reconcileText } from "@/lib/searchBox";
+import { lastPageIfPast } from "@/lib/pagination";
 import DeviceCard from "@/components/products/DeviceCard";
 import DeviceTable from "@/components/products/DeviceTable";
 import Pagination from "@/components/products/Pagination";
@@ -51,6 +53,9 @@ function ProductsContent() {
     const [categories, setCategories] = useState<DeviceCategory[]>([]);
     const [categoriesLoaded, setCategoriesLoaded] = useState(false);
     const [text, setText] = useState(query.q);
+    const textRef = useRef(text);
+    textRef.current = text;
+    const pendingQ = useRef<string[]>([]); // search values pushed into the URL that have not come back yet
     const [selected, setSelected] = useState<Device | null>(null);
     const [contactOpen, setContactOpen] = useState(false);
     const [formOpen, setFormOpen] = useState(false);
@@ -87,16 +92,23 @@ function ProductsContent() {
     // Typing is debounced into the URL; the URL (e.g. after Back) flows back into the box.
     useEffect(() => {
         if (text.trim() === queryRef.current.q) return;
-        const timer = setTimeout(() => update({ q: text.trim().slice(0, 100) }), SEARCH_DEBOUNCE_MS);
+        const timer = setTimeout(() => {
+            const next = text.trim().slice(0, 100);
+            pendingQ.current.push(next);
+            update({ q: next });
+        }, SEARCH_DEBOUNCE_MS);
         return () => clearTimeout(timer);
     }, [text, update]);
     useEffect(() => {
-        setText((prev) => (prev.trim() === query.q ? prev : query.q));
+        const r = reconcileText(textRef.current, query.q, pendingQ.current);
+        pendingQ.current = r.pending;
+        if (r.text !== textRef.current) setText(r.text);
     }, [query.q]);
 
     // ?page=999 (or a page that vanished after deleting items) lands on the last page instead of a blank one.
     useEffect(() => {
-        if (data && data.totalPages > 0 && query.page > data.totalPages) update({ page: data.totalPages });
+        const last = data ? lastPageIfPast(query.page, data.totalPages) : null;
+        if (last !== null) update({ page: last });
     }, [data, query.page, update]);
     // A category whose last device is gone no longer has a chip: fall back to "all".
     useEffect(() => {
