@@ -141,6 +141,12 @@ export default function ProductsPage() {
         return result;
     }, [categories, devices, lang, catName]);
 
+    // A refetch (e.g. after deleting the last device of the filtered category) can remove the
+    // selected group; fall back to "all" instead of showing an empty page.
+    useEffect(() => {
+        if (filter !== "all" && !loading && !groups.some((g) => g.id === filter)) setFilter("all");
+    }, [filter, groups, loading]);
+
     const visibleGroups = filter === "all" ? groups : groups.filter((g) => g.id === filter);
     const closeDetail = useCallback(() => setSelected(null), []);
     const closeContact = useCallback(() => setContactOpen(false), []);
