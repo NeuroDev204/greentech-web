@@ -39,7 +39,8 @@ export default function Tracker() {
         interactive.closest("a[href='/contact']") ||
         text.toLowerCase().includes("inquiry") ||
         text.toLowerCase().includes("tư vấn") ||
-        text.toLowerCase().includes("liên hệ");
+        text.toLowerCase().includes("liên hệ") ||
+        text.toLowerCase().includes("contact");
 
       if (isContactTrigger) {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
