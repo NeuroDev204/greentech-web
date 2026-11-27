@@ -14,11 +14,11 @@ export function useDeviceList(query: DeviceQuery, pageSize: number, lang: "vi" |
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [tick, setTick] = useState(0);
-  const { q, category, sort, page } = query;
+  const { q, category, brand, type, phase, power, sort, page } = query;
 
   useEffect(() => {
     const controller = new AbortController();
-    const current: DeviceQuery = { q, category, sort, page };
+    const current: DeviceQuery = { q, category, brand, type, phase, power, sort, page };
     setLoading(true);
     apiRequest<unknown>(apiListPath(current, pageSize, lang), { signal: controller.signal })
       .then((res) => {
@@ -32,7 +32,7 @@ export function useDeviceList(query: DeviceQuery, pageSize: number, lang: "vi" |
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [q, category, sort, page, pageSize, lang, tick]);
+  }, [q, category, brand, type, phase, power, sort, page, pageSize, lang, tick]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { data, loading, error, reload };

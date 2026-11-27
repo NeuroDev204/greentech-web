@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Trash2, X, Check, AlertTriangle, Languages } from "lucide-react";
-import { DeviceCategory } from "@/lib/devices";
+import { DeviceCategory, formatVnd } from "@/lib/devices";
 import { ApiError, ApiResult, apiRequest } from "@/lib/api";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { useNotify } from "@/components/ui/NotifyProvider";
@@ -12,7 +12,7 @@ interface Props {
   open: boolean;
   categories: DeviceCategory[];
   onClose(): void;
-  /** Called after every successful add / rename / delete / retranslate so the parent can refetch. */
+  /** Called after every successful add / rename / markup / delete / retranslate so the parent can refetch. */
   onChanged(): void;
 }
 
@@ -21,10 +21,15 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 export default function CategoryManagerModal({ open, categories, onClose, onChanged }: Props) {
   const notify = useNotify();
   const [newVi, setNewVi] = useState("");
+  const [newMarkup, setNewMarkup] = useState("0");
+  const [newSpecType, setNewSpecType] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [editVi, setEditVi] = useState("");
+  const [editSpecType, setEditSpecType] = useState("");
+  const [editMarkup, setEditMarkup] = useState("0");
+  const [markupDrafts, setMarkupDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [nameError, setNameError] = useState("");
+  const [fieldError, setFieldError] = useState("");
   const busyRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
@@ -32,9 +37,20 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   useEffect(() => {
     if (!open) return;
     setNewVi("");
+    setNewMarkup("0");
+    setNewSpecType("");
     setEditId(null);
-    setNameError("");
+    setFieldError("");
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const next: Record<string, string> = {};
+    for (const c of categories) {
+      next[c._id] = String(c.markup ?? 0);
+    }
+    setMarkupDrafts(next);
+  }, [open, categories]);
 
   const close = useCallback(() => {
     if (busyRef.current) return;
@@ -80,42 +96,94 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    setNameError("");
+    setFieldError("");
     try {
       await action();
       onChanged();
     } catch (err) {
-      if (err instanceof ApiError && err.fields.nameVi) setNameError(err.fields.nameVi);
-      else notify.error(err);
+      if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
+        const firstMsg = err.fields.nameVi || err.fields.markup || err.fields.specType || Object.values(err.fields)[0];
+        setFieldError(firstMsg);
+      } else {
+        notify.error(err);
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   };
 
+  const parseMarkup = (raw: string): number | null => {
+    const s = raw.trim();
+    if (!/^\d+$/.test(s)) return null;
+    const n = Number(s);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 1_000_000_000_000) return null;
+    return n;
+  };
+
+  const confirmMarkupChange = (c: DeviceCategory, nextMarkup: number): boolean => {
+    const oldMarkup = c.markup ?? 0;
+    if (oldMarkup === nextMarkup) return true;
+    const count = c.deviceCount ?? 0;
+    return confirm(
+      `Đổi khoản cộng của danh mục "${c.nameVi}" từ ${formatVnd(oldMarkup)} thành ${formatVnd(nextMarkup)}? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
+    );
+  };
+
   const add = (e: FormEvent) => {
     e.preventDefault();
+    const markup = parseMarkup(newMarkup);
+    if (markup === null) {
+      setFieldError("Khoản cộng phải là số nguyên không âm.");
+      return;
+    }
     run(async () => {
       const res = await apiRequest<DeviceCategory>("/device-categories", {
         method: "POST",
         headers: JSON_HEADERS,
-        body: JSON.stringify({ nameVi: newVi.trim() }),
+        body: JSON.stringify({ nameVi: newVi.trim(), specType: newSpecType, markup }),
       });
       setNewVi("");
+      setNewMarkup("0");
+      setNewSpecType("");
       afterSave(res, "Đã thêm danh mục.");
     });
   };
 
-  const save = (id: string) =>
+  const saveEdit = (c: DeviceCategory) => {
+    const markup = parseMarkup(editMarkup);
+    if (markup === null) {
+      setFieldError("Khoản cộng phải là số nguyên không âm.");
+      return;
+    }
+    if (!confirmMarkupChange(c, markup)) return;
     run(async () => {
-      const res = await apiRequest<DeviceCategory>("/device-categories/" + id, {
+      const res = await apiRequest<DeviceCategory>("/device-categories/" + c._id, {
         method: "PUT",
         headers: JSON_HEADERS,
-        body: JSON.stringify({ nameVi: editVi.trim() }),
+        body: JSON.stringify({ nameVi: editVi.trim(), specType: editSpecType, markup }),
       });
       setEditId(null);
-      afterSave(res, "Đã đổi tên danh mục.");
+      afterSave(res, "Đã cập nhật danh mục.");
     });
+  };
+
+  const saveMarkupRow = (c: DeviceCategory) => {
+    const markup = parseMarkup(markupDrafts[c._id] ?? "0");
+    if (markup === null) {
+      setFieldError("Khoản cộng phải là số nguyên không âm.");
+      return;
+    }
+    if (!confirmMarkupChange(c, markup)) return;
+    run(async () => {
+      const res = await apiRequest<DeviceCategory>("/device-categories/" + c._id, {
+        method: "PUT",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ nameVi: c.nameVi, specType: c.specType ?? "", markup }),
+      });
+      afterSave(res, "Đã cập nhật khoản cộng.");
+    });
+  };
 
   const remove = (c: DeviceCategory) => {
     if (!confirm("Chuyển danh mục \"" + c.nameVi + "\" vào thùng rác?")) return;
@@ -129,34 +197,80 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
 
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Quản lý danh mục" className="bg-white border border-stone-200 rounded-[2rem] w-full max-w-xl overflow-hidden shadow-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Quản lý danh mục" className="bg-white border border-stone-200 rounded-[2rem] w-full max-w-2xl overflow-hidden shadow-2xl my-8">
         <div className="bg-stone-50 px-8 py-5 border-b border-stone-200/60 flex items-center justify-between">
           <h3 className="text-lg font-bold text-stone-800">Quản lý danh mục</h3>
           <button type="button" onClick={close} disabled={busy} className="text-stone-400 hover:text-stone-600 p-1.5 rounded-full hover:bg-stone-200/50 transition-all cursor-pointer" aria-label="Đóng">
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-8 space-y-5">
-          <p className="text-[12px] text-stone-500">Chỉ cần nhập tên tiếng Việt — hệ thống tự dịch sang tiếng Anh.</p>
+        <div className="p-8 space-y-5 max-h-[82vh] overflow-y-auto">
+          <p className="text-[12px] text-stone-500">
+            Chỉ cần nhập tên tiếng Việt — hệ thống tự dịch sang tiếng Anh. Khoản cộng (VNĐ) được cộng vào giá nhập để tính giá bán toàn danh mục.
+          </p>
           {categories.length === 0 && <p className="text-xs text-stone-400">Chưa có danh mục nào. Hãy tạo danh mục trước khi thêm thiết bị.</p>}
           <ul className="divide-y divide-stone-100">
-            {categories.map((c) =>
-              editId === c._id ? (
-                <li key={c._id} className="py-2.5 flex flex-wrap items-center gap-2">
-                  <input className={inputCls + " flex-1 min-w-[160px]"} value={editVi} onChange={(e) => { setEditVi(e.target.value); setNameError(""); }} placeholder="Tên danh mục" aria-label="Tên danh mục" aria-invalid={nameError ? true : undefined} />
-                  <button type="button" disabled={busy || !editVi.trim()} onClick={() => save(c._id)} className="p-2 rounded-full text-green-700 hover:bg-green-50 disabled:opacity-50 cursor-pointer" aria-label="Lưu">
-                    <Check className="w-4 h-4" />
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => { setEditId(null); setNameError(""); }} className="p-2 rounded-full text-stone-400 hover:bg-stone-100 cursor-pointer" aria-label="Hủy">
-                    <X className="w-4 h-4" />
-                  </button>
-                  {nameError && <p role="alert" className="basis-full text-[11px] font-semibold text-red-600 pl-1">{nameError}</p>}
+            {categories.map((c) => {
+              const draftVal = markupDrafts[c._id] ?? String(c.markup ?? 0);
+              const markupDirty = draftVal.trim() !== String(c.markup ?? 0);
+              return editId === c._id ? (
+                <li key={c._id} className="py-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      className={inputCls + " flex-1 min-w-[160px]"}
+                      value={editVi}
+                      onChange={(e) => {
+                        setEditVi(e.target.value);
+                        setFieldError("");
+                      }}
+                      placeholder="Tên danh mục"
+                      aria-label="Tên danh mục"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <label htmlFor={"cat-edit-markup-" + c._id} className="text-[11px] font-bold text-stone-500 whitespace-nowrap">
+                        Khoản cộng:
+                      </label>
+                      <input
+                        id={"cat-edit-markup-" + c._id}
+                        type="number"
+                        min={0}
+                        step={1}
+                        className={inputCls + " w-36"}
+                        value={editMarkup}
+                        onChange={(e) => {
+                          setEditMarkup(e.target.value);
+                          setFieldError("");
+                        }}
+                      />
+                    </div>
+                    <button type="button" disabled={busy || !editVi.trim()} onClick={() => saveEdit(c)} className="p-2 rounded-full text-green-700 hover:bg-green-50 disabled:opacity-50 cursor-pointer" aria-label="Lưu">
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => { setEditId(null); setFieldError(""); }} className="p-2 rounded-full text-stone-400 hover:bg-stone-100 cursor-pointer" aria-label="Hủy">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editSpecType === "inverter"}
+                      onChange={(e) => setEditSpecType(e.target.checked ? "inverter" : "")}
+                      className="rounded border-stone-300 text-green-600 focus:ring-green-600"
+                    />
+                    Danh mục biến tần (yêu cầu công suất, pha, loại)
+                  </label>
                 </li>
               ) : (
-                <li key={c._id} className="py-2.5 flex items-center gap-3 text-sm">
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-stone-800 truncate">
-                      {c.nameVi} <span className="text-stone-400 font-normal text-xs">({c.deviceCount ?? 0} thiết bị)</span>
+                <li key={c._id} className="py-3 flex flex-wrap items-center gap-3 text-sm">
+                  <div className="flex-1 min-w-[180px]">
+                    <div className="font-semibold text-stone-800 flex flex-wrap items-center gap-1.5">
+                      <span className="truncate">{c.nameVi}</span>
+                      <span className="text-stone-400 font-normal text-xs">({c.deviceCount ?? 0} thiết bị)</span>
+                      {c.specType === "inverter" && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider bg-green-100 text-green-800 px-2 py-0.5 rounded-full">
+                          Biến tần
+                        </span>
+                      )}
                     </div>
                     {c.enStatus === "failed" || !c.nameEn ? (
                       <div className="text-xs text-amber-700 flex items-center gap-1.5">
@@ -171,24 +285,104 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                       <div className="text-xs text-stone-400 truncate">{c.nameEn}</div>
                     )}
                   </div>
-                  <button type="button" disabled={busy} onClick={() => { setEditId(c._id); setEditVi(c.nameVi); setNameError(""); }} className="p-2 rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-50 cursor-pointer" aria-label="Sửa danh mục" title="Đổi tên">
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => remove(c)} className="p-2 rounded-full text-red-500 hover:bg-red-50 disabled:opacity-50 cursor-pointer" aria-label="Chuyển danh mục vào thùng rác" title="Chuyển vào thùng rác">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor={"cat-markup-" + c._id} className="text-[11px] font-semibold text-stone-500 whitespace-nowrap">
+                      Khoản cộng
+                    </label>
+                    <input
+                      id={"cat-markup-" + c._id}
+                      type="number"
+                      min={0}
+                      step={1}
+                      disabled={busy}
+                      value={draftVal}
+                      onChange={(e) => {
+                        setMarkupDrafts((prev) => ({ ...prev, [c._id]: e.target.value }));
+                        setFieldError("");
+                      }}
+                      aria-label={`Khoản cộng cho ${c.nameVi}`}
+                      className={inputCls + " w-32 py-1.5 px-3 text-right"}
+                    />
+                    {markupDirty && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => saveMarkupRow(c)}
+                        className="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        Lưu
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditId(c._id);
+                        setEditVi(c.nameVi);
+                        setEditSpecType(c.specType ?? "");
+                        setEditMarkup(String(c.markup ?? 0));
+                        setFieldError("");
+                      }}
+                      className="p-2 rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-50 cursor-pointer"
+                      aria-label="Sửa danh mục"
+                      title="Sửa danh mục"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => remove(c)} className="p-2 rounded-full text-red-500 hover:bg-red-50 disabled:opacity-50 cursor-pointer" aria-label="Chuyển danh mục vào thùng rác" title="Chuyển vào thùng rác">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </li>
-              ),
-            )}
+              );
+            })}
           </ul>
-          <form onSubmit={add} className="space-y-1">
+          {fieldError && (
+            <p role="alert" className="text-[11px] font-semibold text-red-600 pl-1">
+              {fieldError}
+            </p>
+          )}
+          <form onSubmit={add} className="space-y-2.5 pt-2 border-t border-stone-100">
             <div className="flex flex-wrap items-center gap-2">
-              <input className={inputCls + " flex-1 min-w-[200px]"} value={newVi} onChange={(e) => { setNewVi(e.target.value); setNameError(""); }} placeholder="Tên danh mục *" aria-label="Tên danh mục mới" aria-invalid={nameError && editId === null ? true : undefined} required />
+              <input
+                className={inputCls + " flex-1 min-w-[180px]"}
+                value={newVi}
+                onChange={(e) => {
+                  setNewVi(e.target.value);
+                  setFieldError("");
+                }}
+                placeholder="Tên danh mục *"
+                aria-label="Tên danh mục mới"
+                required
+              />
+              <input
+                type="number"
+                min={0}
+                step={1}
+                className={inputCls + " w-36"}
+                value={newMarkup}
+                onChange={(e) => {
+                  setNewMarkup(e.target.value);
+                  setFieldError("");
+                }}
+                placeholder="Khoản cộng (VNĐ)"
+                aria-label="Khoản cộng danh mục mới"
+              />
               <button type="submit" disabled={busy || !newVi.trim()} className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 rounded-xl cursor-pointer transition-all">
                 Thêm danh mục
               </button>
             </div>
-            {nameError && editId === null && <p role="alert" className="text-[11px] font-semibold text-red-600 pl-1">{nameError}</p>}
+            <label className="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newSpecType === "inverter"}
+                onChange={(e) => setNewSpecType(e.target.checked ? "inverter" : "")}
+                className="rounded border-stone-300 text-green-600 focus:ring-green-600"
+              />
+              Danh mục biến tần (yêu cầu công suất, pha, loại)
+            </label>
           </form>
         </div>
       </div>

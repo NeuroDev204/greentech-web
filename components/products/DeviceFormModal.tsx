@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { X, Upload, AlertTriangle, Languages } from "lucide-react";
-import { Device, DeviceCategory } from "@/lib/devices";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { X, Upload, AlertTriangle, Languages, Plus } from "lucide-react";
+import { Brand, Device, DeviceCategory, formatVnd } from "@/lib/devices";
 import { ApiError, ApiWarning, apiRequest } from "@/lib/api";
 import { resizeImage } from "@/lib/resizeImage";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
@@ -11,19 +11,37 @@ import { inputCls, labelCls } from "@/components/products/adminUi";
 
 interface FormState {
   nameVi: string;
-  price: string;
+  costPrice: string;
   category: string;
+  brand: string;
+  powerKw: string;
+  phase: string;
+  inverterType: string;
   shortDescVi: string;
   descriptionVi: string;
 }
 
-const emptyForm: FormState = { nameVi: "", price: "", category: "", shortDescVi: "", descriptionVi: "" };
+const emptyForm: FormState = {
+  nameVi: "",
+  costPrice: "",
+  category: "",
+  brand: "",
+  powerKw: "",
+  phase: "",
+  inverterType: "",
+  shortDescVi: "",
+  descriptionVi: "",
+};
 
 // server field name -> input element id (used to focus the first invalid input)
 const FIELD_IDS: Record<string, string> = {
   nameVi: "df-nameVi",
   category: "df-category",
-  price: "df-price",
+  brand: "df-brand",
+  costPrice: "df-costPrice",
+  powerKw: "df-powerKw",
+  phase: "df-phase",
+  inverterType: "df-inverterType",
   shortDescVi: "df-shortVi",
   descriptionVi: "df-descVi",
   image: "df-image",
@@ -34,6 +52,8 @@ interface Props {
   /** null = add a new device, otherwise edit this one. */
   device: Device | null;
   categories: DeviceCategory[];
+  brands: Brand[];
+  onBrandCreated(brand: Brand): void;
   onClose(): void;
   /** The device was saved: close the form and refresh the list. */
   onSaved(): void;
@@ -50,7 +70,16 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-export default function DeviceFormModal({ open, device, categories, onClose, onSaved, onRetranslated }: Props) {
+export default function DeviceFormModal({
+  open,
+  device,
+  categories,
+  brands,
+  onBrandCreated,
+  onClose,
+  onSaved,
+  onRetranslated,
+}: Props) {
   const notify = useNotify();
   const [form, setForm] = useState<FormState>(emptyForm);
   const [english, setEnglish] = useState<Device | null>(null);
@@ -59,6 +88,10 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
   const [submitting, setSubmitting] = useState(false);
   const [retranslating, setRetranslating] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [addingBrand, setAddingBrand] = useState(false);
+  const [newBrandName, setNewBrandName] = useState("");
+  const [brandSaving, setBrandSaving] = useState(false);
+  const [brandError, setBrandError] = useState("");
   const submittingRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
@@ -70,8 +103,12 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
       device
         ? {
             nameVi: device.nameVi,
-            price: device.price ? String(device.price) : "",
+            costPrice: device.costPrice !== null && device.costPrice !== undefined ? String(device.costPrice) : "",
             category: device.category?._id ?? "",
+            brand: device.brand?._id ?? "",
+            powerKw: device.specs ? String(device.specs.powerKw) : "",
+            phase: device.specs?.phase ?? "",
+            inverterType: device.specs?.inverterType ?? "",
             shortDescVi: device.shortDescVi,
             descriptionVi: device.descriptionVi,
           }
@@ -80,6 +117,9 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
     setEnglish(device);
     setFile(null);
     setFieldErrors({});
+    setAddingBrand(false);
+    setNewBrandName("");
+    setBrandError("");
   }, [open, device]);
 
   // object URL for the chosen image; revoked on change/unmount
@@ -118,9 +158,50 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
     };
   }, [open, close]);
 
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c._id === form.category) ?? null,
+    [categories, form.category],
+  );
+  const isInverter = selectedCategory?.specType === "inverter";
+  const categoryMarkup = selectedCategory?.markup ?? 0;
+
   const setField = (k: keyof FormState) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setFieldErrors((errs) => (errs[k] ? { ...errs, [k]: "" } : errs));
+  };
+
+  const createBrand = async () => {
+    const trimmed = newBrandName.trim();
+    if (!trimmed) {
+      setBrandError("Vui lòng nhập tên hãng.");
+      return;
+    }
+    if (brandSaving) return;
+    setBrandSaving(true);
+    setBrandError("");
+    try {
+      const res = await apiRequest<Brand>("/brands", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      onBrandCreated(res.data);
+      setForm((f) => ({ ...f, brand: res.data._id }));
+      setFieldErrors((errs) => (errs.brand ? { ...errs, brand: "" } : errs));
+      setAddingBrand(false);
+      setNewBrandName("");
+      notify.success(`Đã thêm hãng "${res.data.name}".`);
+    } catch (err) {
+      if (err instanceof ApiError && err.fields.name) {
+        setBrandError(err.fields.name);
+      } else if (err instanceof ApiError && err.code === "CONFLICT") {
+        setBrandError(err.message || "Hãng này đã tồn tại.");
+      } else {
+        notify.error(err);
+      }
+    } finally {
+      setBrandSaving(false);
+    }
   };
 
   const retranslateById = useCallback(
@@ -157,9 +238,23 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
     const errors: Record<string, string> = {};
     if (!form.nameVi.trim()) errors.nameVi = "Vui lòng nhập tên thiết bị.";
     if (!form.category) errors.category = "Vui lòng chọn danh mục.";
+    if (!form.brand) errors.brand = "Vui lòng chọn hãng.";
     if (!device && !file) errors.image = "Vui lòng chọn ảnh thiết bị.";
-    const price = form.price.trim();
-    if (price && !/^\d+$/.test(price)) errors.price = "Giá phải là số nguyên không âm.";
+    const costPrice = form.costPrice.trim();
+    if (costPrice && !/^\d+$/.test(costPrice)) {
+      errors.costPrice = "Giá nhập phải là số nguyên không âm.";
+    }
+    if (isInverter) {
+      const powerRaw = form.powerKw.trim().replace(",", ".");
+      const powerNum = Number(powerRaw);
+      if (!form.powerKw.trim()) {
+        errors.powerKw = "Vui lòng nhập công suất (kW).";
+      } else if (!Number.isFinite(powerNum) || powerNum <= 0 || powerNum > 999999.99) {
+        errors.powerKw = "Công suất phải là số lớn hơn 0.";
+      }
+      if (!form.phase.trim()) errors.phase = "Vui lòng nhập số pha.";
+      if (!form.inverterType.trim()) errors.inverterType = "Vui lòng nhập loại biến tần.";
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -167,8 +262,14 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
 
     const fd = new FormData();
     fd.append("nameVi", form.nameVi.trim());
-    fd.append("price", price || "0");
     fd.append("category", form.category);
+    fd.append("brand", form.brand);
+    fd.append("costPrice", costPrice);
+    if (isInverter) {
+      fd.append("powerKw", form.powerKw.trim().replace(",", "."));
+      fd.append("phase", form.phase.trim());
+      fd.append("inverterType", form.inverterType.trim());
+    }
     fd.append("shortDescVi", form.shortDescVi.trim());
     fd.append("descriptionVi", form.descriptionVi.trim());
     if (file) fd.append("image", file);
@@ -210,16 +311,20 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
   const describedBy = (k: string) => (fieldErrors[k] ? FIELD_IDS[k] + "-error" : undefined);
   const enText = (v?: string) => (v && v.trim() ? v : <span className="text-stone-400">Chưa có bản dịch</span>);
 
+  const trimmedCost = form.costPrice.trim();
+  const validCost = trimmedCost !== "" && /^\d+$/.test(trimmedCost) ? Number(trimmedCost) : null;
+  const estimatedSale = validCost !== null ? validCost + categoryMarkup : null;
+
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className="bg-white border border-stone-200 rounded-[2rem] w-full max-w-2xl overflow-hidden shadow-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className="bg-white border border-stone-200 rounded-[2rem] w-full max-w-2xl overflow-hidden shadow-2xl my-8">
         <div className="bg-stone-50 px-8 py-5 border-b border-stone-200/60 flex items-center justify-between">
           <h3 className="text-lg font-bold text-stone-800">{title}</h3>
           <button type="button" onClick={close} disabled={submitting} className="text-stone-400 hover:text-stone-600 p-1.5 rounded-full hover:bg-stone-200/50 transition-all cursor-pointer" aria-label="Đóng">
             <X className="w-5 h-5" />
           </button>
         </div>
-        <form onSubmit={submit} className="p-8 space-y-5" noValidate>
+        <form onSubmit={submit} className="p-8 space-y-5 max-h-[82vh] overflow-y-auto" noValidate>
           <p className="text-[12px] text-stone-500 bg-green-50 border border-green-100 rounded-xl px-4 py-2.5">
             Chỉ cần nhập tiếng Việt — hệ thống tự dịch sang tiếng Anh khi lưu.
           </p>
@@ -240,10 +345,144 @@ export default function DeviceFormModal({ open, device, categories, onClose, onS
               <FieldError id="df-category" message={fieldErrors.category} />
             </div>
             <div>
-              <label htmlFor="df-price" className={labelCls}>Giá (VND, 0 = liên hệ)</label>
-              <input id="df-price" className={inputCls} type="number" min={0} step={1} value={form.price} onChange={setField("price")} aria-invalid={invalid("price")} aria-describedby={describedBy("price")} />
-              <FieldError id="df-price" message={fieldErrors.price} />
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="df-brand" className="text-[11px] font-bold text-stone-500 uppercase tracking-wider pl-0.5">
+                  Hãng <span className="text-red-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingBrand((v) => !v);
+                    setBrandError("");
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-green-700 hover:text-green-800 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  Thêm hãng
+                </button>
+              </div>
+              <select id="df-brand" className={inputCls} value={form.brand} onChange={setField("brand")} aria-invalid={invalid("brand")} aria-describedby={describedBy("brand")}>
+                <option value="" disabled>Chọn hãng</option>
+                {brands.map((b) => (
+                  <option key={b._id} value={b._id}>{b.name}</option>
+                ))}
+              </select>
+              <FieldError id="df-brand" message={fieldErrors.brand} />
+              {addingBrand && (
+                <div className="mt-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newBrandName}
+                      onChange={(e) => {
+                        setNewBrandName(e.target.value);
+                        setBrandError("");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void createBrand();
+                        }
+                      }}
+                      placeholder="Tên hãng mới..."
+                      aria-label="Tên hãng mới"
+                      className={inputCls + " flex-1 py-1.5"}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void createBrand()}
+                      disabled={brandSaving}
+                      className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer"
+                    >
+                      {brandSaving ? "..." : "Lưu"}
+                    </button>
+                  </div>
+                  {brandError && <p role="alert" className="text-[11px] font-semibold text-red-600">{brandError}</p>}
+                </div>
+              )}
             </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="df-costPrice" className={labelCls}>Giá nhập (VNĐ, để trống = Liên hệ báo giá)</label>
+              <input id="df-costPrice" className={inputCls} type="number" min={0} step={1} value={form.costPrice} onChange={setField("costPrice")} aria-invalid={invalid("costPrice")} aria-describedby={describedBy("costPrice")} />
+              <FieldError id="df-costPrice" message={fieldErrors.costPrice} />
+              <div className="mt-1.5 text-[12px] text-stone-600 bg-stone-50 border border-stone-200/80 rounded-xl px-3.5 py-2">
+                {estimatedSale !== null ? (
+                  <>
+                    <span className="font-bold text-green-700">Giá bán dự kiến: {formatVnd(estimatedSale)}</span>{" "}
+                    <span className="text-stone-500">
+                      (= giá nhập {formatVnd(validCost!)} + khoản cộng {formatVnd(categoryMarkup)})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-stone-500">
+                    Chưa nhập giá → hiển thị &quot;Liên hệ báo giá&quot; (khoản cộng danh mục hiện tại: {formatVnd(categoryMarkup)})
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {isInverter && (
+              <>
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-green-50/50 border border-green-200/70">
+                  <div>
+                    <label htmlFor="df-powerKw" className={labelCls}>Công suất (kW) <span className="text-red-500">*</span></label>
+                    <input
+                      id="df-powerKw"
+                      className={inputCls}
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="VD: 5 hoặc 6.5"
+                      value={form.powerKw}
+                      onChange={setField("powerKw")}
+                      aria-invalid={invalid("powerKw")}
+                      aria-describedby={describedBy("powerKw")}
+                    />
+                    <FieldError id="df-powerKw" message={fieldErrors.powerKw} />
+                  </div>
+                  <div>
+                    <label htmlFor="df-phase" className={labelCls}>Pha <span className="text-red-500">*</span></label>
+                    <input
+                      id="df-phase"
+                      className={inputCls}
+                      list="df-phase-options"
+                      placeholder="VD: 1 pha, 3 pha"
+                      value={form.phase}
+                      onChange={setField("phase")}
+                      aria-invalid={invalid("phase")}
+                      aria-describedby={describedBy("phase")}
+                    />
+                    <datalist id="df-phase-options">
+                      <option value="1 pha" />
+                      <option value="3 pha" />
+                      <option value="3 pha áp thấp" />
+                      <option value="3 pha áp cao" />
+                    </datalist>
+                    <FieldError id="df-phase" message={fieldErrors.phase} />
+                  </div>
+                  <div>
+                    <label htmlFor="df-inverterType" className={labelCls}>Loại inverter <span className="text-red-500">*</span></label>
+                    <input
+                      id="df-inverterType"
+                      className={inputCls}
+                      list="df-type-options"
+                      placeholder="VD: Hòa lưới, Hybrid"
+                      value={form.inverterType}
+                      onChange={setField("inverterType")}
+                      aria-invalid={invalid("inverterType")}
+                      aria-describedby={describedBy("inverterType")}
+                    />
+                    <datalist id="df-type-options">
+                      <option value="Hòa lưới" />
+                      <option value="Hybrid" />
+                      <option value="Off-grid" />
+                    </datalist>
+                    <FieldError id="df-inverterType" message={fieldErrors.inverterType} />
+                  </div>
+                </div>
+              </>
+            )}
+
             <div>
               <label htmlFor="df-shortVi" className={labelCls}>Mô tả ngắn</label>
               <textarea id="df-shortVi" className={inputCls} rows={3} value={form.shortDescVi} onChange={setField("shortDescVi")} aria-invalid={invalid("shortDescVi")} aria-describedby={describedBy("shortDescVi")} />

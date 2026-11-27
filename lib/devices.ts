@@ -7,8 +7,25 @@ export interface DeviceCategory {
   nameVi: string;
   nameEn: string;
   enStatus?: EnStatus;
+  specType?: string;
+  markup?: number;
   deviceCount?: number;
   createdAt?: string;
+}
+
+export interface BrandRef {
+  _id: string;
+  name: string;
+}
+
+export interface Brand extends BrandRef {
+  deviceCount: number;
+}
+
+export interface InverterSpecs {
+  powerKw: number;
+  phase: string;
+  inverterType: string;
 }
 
 /** One category chip: how many live devices match the current text filter. */
@@ -19,13 +36,31 @@ export interface FacetCategory {
   count: number;
 }
 
+export interface FacetBrand {
+  _id: string;
+  name: string;
+  count: number;
+}
+
+export interface FacetValue {
+  value: string;
+  count: number;
+}
+
+export interface DeviceFacets {
+  categories: FacetCategory[];
+  brands?: FacetBrand[];
+  types?: FacetValue[];
+  phases?: FacetValue[];
+}
+
 export interface DevicePage {
   items: Device[];
   page: number;
   pageSize: number;
   total: number;
   totalPages: number;
-  facets: { categories: FacetCategory[] };
+  facets: DeviceFacets;
 }
 
 export interface Device {
@@ -33,6 +68,8 @@ export interface Device {
   nameVi: string;
   nameEn: string;
   price: number;
+  /** Admin-only purchase price; absent on public responses. */
+  costPrice?: number | null;
   shortDescVi: string;
   shortDescEn: string;
   descriptionVi: string;
@@ -40,15 +77,54 @@ export interface Device {
   imgSrc: string;
   enStatus?: EnStatus;
   category: DeviceCategory | null;
+  brand?: BrandRef | null;
+  specs?: InverterSpecs | null;
   createdAt: string;
+}
+
+export interface ImportRowError {
+  line: number;
+  column: string;
+  message: string;
+}
+
+export interface ImportPriceChange {
+  line: number;
+  brand: string;
+  name: string;
+  oldCostPrice: number | null;
+  newCostPrice: number;
+  oldSalePrice: number | null;
+  newSalePrice: number;
+}
+
+export interface ImportReport {
+  totalRows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  missing: number;
+  inTrash: number;
+  errors: ImportRowError[];
+  priceChanges: ImportPriceChange[];
+  createdIds?: string[];
+}
+
+export function formatVnd(amount: number): string {
+  const digits = Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${digits} ₫`;
+}
+
+export function formatCostPrice(costPrice: number | null | undefined): string {
+  if (costPrice === null || costPrice === undefined) return "—";
+  return formatVnd(costPrice);
 }
 
 export function formatPrice(price: number, lang: "vi" | "en"): string {
   if (!price || price <= 0) {
     return lang === "vi" ? "Liên hệ báo giá" : "Contact for quote";
   }
-  const digits = Math.round(price).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${digits} ₫`;
+  return formatVnd(price);
 }
 
 /** A device in the trash (GET /devices/trash). */

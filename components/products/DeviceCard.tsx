@@ -3,7 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
-import { getDeviceDisplayName, getDeviceShortDesc } from "@/lib/deviceCatalog";
+import { formatInverterSpecs, getDeviceDisplayName, getDeviceShortDesc } from "@/lib/deviceCatalog";
 import DeviceThumb from "./DeviceThumb";
 
 interface DeviceCardProps {
@@ -27,6 +27,7 @@ export default function DeviceCard({
   const { lang } = useI18n();
   const name = getDeviceDisplayName(device, lang);
   const shortDesc = getDeviceShortDesc(device, lang);
+  const specsLine = formatInverterSpecs(device.specs);
 
   return (
     <div
@@ -81,9 +82,21 @@ export default function DeviceCard({
           </span>
         )}
       </div>
+      {device.brand?.name && (
+        <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-0.5">
+          {device.brand.name}
+        </div>
+      )}
       <h4 className="text-[16px] font-bold text-stone-800 mb-1">{name}</h4>
       <div className="text-[14px] font-bold text-green-700 mb-2">{formatPrice(device.price, lang)}</div>
-      <p className="text-[13px] text-stone-500 line-clamp-2 mb-4">{shortDesc}</p>
+      {specsLine && (
+        <div className="text-[12px] font-semibold text-stone-600 mb-1.5">{specsLine}</div>
+      )}
+      {shortDesc && shortDesc !== specsLine ? (
+        <p className="text-[13px] text-stone-500 line-clamp-2 mb-4">{shortDesc}</p>
+      ) : (
+        <div className="mb-3" />
+      )}
       <button
         type="button"
         onClick={(e) => {

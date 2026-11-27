@@ -1,4 +1,4 @@
-import type { Device } from "./devices";
+import type { Device, InverterSpecs } from "./devices";
 
 export function getDeviceDisplayName(device: Device, lang: "vi" | "en"): string {
   return lang === "vi" ? device.nameVi || device.nameEn : device.nameEn || device.nameVi;
@@ -20,4 +20,9 @@ export function getDeviceCategoryName(device: Device, lang: "vi" | "en"): string
   const c = device.category;
   if (!c) return lang === "vi" ? "Khác" : "Other";
   return lang === "vi" ? c.nameVi || c.nameEn : c.nameEn || c.nameVi;
+}
+
+export function formatInverterSpecs(specs: InverterSpecs | null | undefined): string {
+  if (!specs) return "";
+  return [specs.inverterType, specs.phase, `${specs.powerKw} kW`].filter(Boolean).join(" · ");
 }

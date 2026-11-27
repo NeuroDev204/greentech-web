@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
 import {
+  formatInverterSpecs,
   getDeviceCategoryName,
   getDeviceDescription,
   getDeviceDisplayName,
@@ -86,11 +87,30 @@ export default function DeviceDetailModal({
           </div>
 
           <div className="flex flex-col p-6 sm:p-8 pt-2 md:pt-8">
-            {categoryName && (
-              <div className="text-[11px] font-bold text-green-600 tracking-widest mb-1 uppercase">{categoryName}</div>
+            {(categoryName || device.brand?.name) && (
+              <div className="text-[11px] font-bold text-green-600 tracking-widest mb-1 uppercase">
+                {[categoryName, device.brand?.name].filter(Boolean).join(" · ")}
+              </div>
             )}
             <h3 className="text-[24px] font-black text-stone-800 leading-tight tracking-[-0.02em] mb-2">{name}</h3>
             <div className="text-[18px] font-bold text-green-700 mb-4">{formatPrice(device.price, lang)}</div>
+            {device.specs && (
+              <div className="flex flex-wrap gap-2 mb-4" aria-label={formatInverterSpecs(device.specs)}>
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[12px] font-semibold">
+                  {lang === "vi" ? "Công suất:" : "Power:"} {device.specs.powerKw} kW
+                </span>
+                {device.specs.phase && (
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[12px] font-semibold">
+                    {device.specs.phase}
+                  </span>
+                )}
+                {device.specs.inverterType && (
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-green-50 text-green-800 text-[12px] font-semibold">
+                    {device.specs.inverterType}
+                  </span>
+                )}
+              </div>
+            )}
             <p className="text-[14px] text-stone-600 leading-relaxed mb-6 whitespace-pre-line">{description}</p>
             <button
               type="button"

@@ -2,9 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, Tags, Trash2 } from "lucide-react";
+import { FileSpreadsheet, Plus, Tags, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Device, DeviceCategory } from "@/lib/devices";
+import { Brand, Device, DeviceCategory } from "@/lib/devices";
 import { getDeviceCategoryName } from "@/lib/deviceCatalog";
 import { DEFAULT_QUERY, DeviceQuery, facetOptions, parseDeviceQuery, toSearchParams } from "@/lib/deviceQuery";
 import { useDeviceList } from "@/lib/useDeviceList";
@@ -19,6 +19,7 @@ import ContactModal from "@/components/products/ContactModal";
 import DeviceFormModal from "@/components/products/DeviceFormModal";
 import CategoryManagerModal from "@/components/products/CategoryManagerModal";
 import TrashModal from "@/components/products/TrashModal";
+import ImportModal from "@/components/products/ImportModal";
 import { useAuth } from "@/lib/auth";
 import { adminApi, apiRequest } from "@/lib/api";
 import { useNotify } from "@/components/ui/NotifyProvider";
@@ -52,6 +53,7 @@ function ProductsContent() {
 
     const [categories, setCategories] = useState<DeviceCategory[]>([]);
     const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+    const [brands, setBrands] = useState<Brand[]>([]);
     const [text, setText] = useState(query.q);
     const textRef = useRef(text);
     textRef.current = text;
@@ -62,6 +64,7 @@ function ProductsContent() {
     const [editing, setEditing] = useState<Device | null>(null);
     const [catOpen, setCatOpen] = useState(false);
     const [trashOpen, setTrashOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
 
     const loadCategories = useCallback(async () => {
         try {
@@ -74,9 +77,17 @@ function ProductsContent() {
             setCategoriesLoaded(true);
         }
     }, []);
+    const loadBrands = useCallback(async () => {
+        try {
+            setBrands(await adminApi<Brand[]>("/brands"));
+        } catch (err) {
+            console.warn("Could not load brands:", err);
+        }
+    }, []);
     useEffect(() => {
         loadCategories();
-    }, [loadCategories]);
+        loadBrands();
+    }, [loadCategories, loadBrands]);
 
     // Every filter change goes through the URL, so Back and shared links keep working.
     const go = useCallback(
@@ -125,13 +136,19 @@ function ProductsContent() {
             setFormOpen(false);
             setCatOpen(false);
             setTrashOpen(false);
+            setImportOpen(false);
         }
     }, [admin]);
 
     const refresh = useCallback(() => {
         reload();
         loadCategories();
-    }, [reload, loadCategories]);
+        loadBrands();
+    }, [reload, loadCategories, loadBrands]);
+
+    const handleBrandCreated = useCallback((brand: Brand) => {
+        setBrands((prev) => (prev.some((b) => b._id === brand._id) ? prev : [...prev, brand].sort((a, b) => a.name.localeCompare(b.name))));
+    }, []);
 
     const openAdd = () => {
         setEditing(null);
@@ -173,7 +190,13 @@ function ProductsContent() {
     const closeContact = useCallback(() => setContactOpen(false), []);
     const openContact = useCallback(() => setContactOpen(true), []);
 
-    const filtered = query.q !== "" || query.category !== "";
+    const filtered =
+        query.q !== "" ||
+        query.category !== "" ||
+        query.brand !== "" ||
+        query.type !== "" ||
+        query.phase !== "" ||
+        query.power !== "";
     const items = data?.items ?? [];
 
     return (
@@ -201,6 +224,14 @@ function ProductsContent() {
                                 >
                                     <Plus size={16} />
                                     {lang === "vi" ? "Thêm thiết bị" : "Add device"}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setImportOpen(true)}
+                                    className="inline-flex items-center gap-2 bg-white text-stone-700 hover:text-green-700 text-[13px] font-bold px-5 py-2.5 rounded-full border border-stone-200 shadow-sm cursor-pointer transition-colors"
+                                >
+                                    <FileSpreadsheet size={16} />
+                                    {lang === "vi" ? "Nhập Excel" : "Import Excel"}
                                 </button>
                                 <button
                                     type="button"
@@ -271,8 +302,24 @@ function ProductsContent() {
                             categories={categoryOptions}
                             activeCategory={query.category || "all"}
                             onCategoryChange={(id) => update({ category: id === "all" ? "" : id })}
+                            brands={data?.facets.brands ?? []}
+                            activeBrand={query.brand}
+                            onBrandChange={(brand) => update({ brand })}
+                            types={data?.facets.types ?? []}
+                            activeType={query.type}
+                            onTypeChange={(type) => update({ type })}
+                            phases={data?.facets.phases ?? []}
+                            activePhase={query.phase}
+                            onPhaseChange={(phase) => update({ phase })}
+                            power={query.power}
+                            onPowerChange={(power) => update({ power })}
                             sort={query.sort}
                             onSortChange={(sort) => update({ sort })}
+                            hasActiveFilters={filtered || query.sort !== DEFAULT_QUERY.sort}
+                            onResetFilters={() => {
+                                setText("");
+                                go(DEFAULT_QUERY);
+                            }}
                         />
 
                         {error && (
@@ -354,6 +401,8 @@ function ProductsContent() {
                         open={formOpen}
                         device={editing}
                         categories={categories}
+                        brands={brands}
+                        onBrandCreated={handleBrandCreated}
                         onClose={closeForm}
                         onSaved={afterSave}
                         onRetranslated={refresh}
@@ -363,6 +412,11 @@ function ProductsContent() {
                         categories={categories}
                         onClose={closeCats}
                         onChanged={refresh}
+                    />
+                    <ImportModal
+                        open={importOpen}
+                        onClose={() => setImportOpen(false)}
+                        onImported={refresh}
                     />
                     <TrashModal open={trashOpen} onClose={() => setTrashOpen(false)} onChanged={refresh} />
                 </>

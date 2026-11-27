@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Eye, Pencil, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Device, formatPrice } from "@/lib/devices";
+import { Device, formatCostPrice, formatPrice } from "@/lib/devices";
 import {
   getDeviceCategoryName,
   getDeviceDisplayName,
@@ -31,16 +31,21 @@ export default function DeviceTable({
   return (
     <div className="bg-white rounded-3xl border border-stone-200/80 shadow-sm overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse">
+        <table className="w-full min-w-[1180px] border-collapse">
           <thead>
             <tr className="bg-[#faf9f5] border-b border-stone-200 text-left text-[12px] font-bold uppercase tracking-wider text-stone-500">
               <th className="py-3.5 px-4 w-14 text-center">{lang === "vi" ? "STT" : "#"}</th>
-              <th className="py-3.5 px-4 w-40">{lang === "vi" ? "Danh mục" : "Category"}</th>
+              <th className="py-3.5 px-4 w-36">{lang === "vi" ? "Danh mục" : "Category"}</th>
+              <th className="py-3.5 px-4 w-32">{lang === "vi" ? "Hãng" : "Brand"}</th>
               <th className="py-3.5 px-4 w-56">{lang === "vi" ? "Tên sản phẩm" : "Product"}</th>
-              <th className="py-3.5 px-4 w-24">{lang === "vi" ? "Ảnh" : "Image"}</th>
+              <th className="py-3.5 px-4 w-20">{lang === "vi" ? "Ảnh" : "Image"}</th>
+              <th className="py-3.5 px-4 w-28 text-right">{lang === "vi" ? "Công suất" : "Power"}</th>
+              <th className="py-3.5 px-4 w-28">{lang === "vi" ? "Pha" : "Phase"}</th>
+              <th className="py-3.5 px-4 w-28">{lang === "vi" ? "Loại" : "Type"}</th>
               <th className="py-3.5 px-4">{lang === "vi" ? "Mô tả ngắn" : "Short description"}</th>
-              <th className="py-3.5 px-4 w-40 text-right">{lang === "vi" ? "Giá" : "Price"}</th>
-              <th className="py-3.5 px-4 w-36 text-right">{lang === "vi" ? "Thao tác" : "Actions"}</th>
+              <th className="py-3.5 px-4 w-36 text-right">{lang === "vi" ? "Giá nhập" : "Cost price"}</th>
+              <th className="py-3.5 px-4 w-36 text-right">{lang === "vi" ? "Giá bán" : "Sale price"}</th>
+              <th className="py-3.5 px-4 w-32 text-right">{lang === "vi" ? "Thao tác" : "Actions"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 text-[14px]">
@@ -56,6 +61,9 @@ export default function DeviceTable({
                     <span className="inline-block bg-green-100 text-green-800 text-[12px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
                       {categoryName}
                     </span>
+                  </td>
+                  <td className="py-3.5 px-4 font-semibold text-stone-700 whitespace-nowrap">
+                    {device.brand?.name || "—"}
                   </td>
                   <td className="py-3.5 px-4 font-bold text-stone-900">
                     {name}
@@ -78,8 +86,20 @@ export default function DeviceTable({
                       iconSize={20}
                     />
                   </td>
+                  <td className="py-3.5 px-4 text-right font-semibold text-stone-700 whitespace-nowrap">
+                    {device.specs ? `${device.specs.powerKw} kW` : "—"}
+                  </td>
+                  <td className="py-3.5 px-4 text-stone-600 whitespace-nowrap">
+                    {device.specs?.phase || "—"}
+                  </td>
+                  <td className="py-3.5 px-4 text-stone-600 whitespace-nowrap">
+                    {device.specs?.inverterType || "—"}
+                  </td>
                   <td className="py-3.5 px-4 text-stone-600 max-w-xs">
                     <p className="line-clamp-2 leading-snug">{shortDesc}</p>
+                  </td>
+                  <td className="py-3.5 px-4 text-right font-semibold text-stone-700 whitespace-nowrap">
+                    {formatCostPrice(device.costPrice)}
                   </td>
                   <td className="py-3.5 px-4 text-right font-bold text-green-700 whitespace-nowrap">
                     {formatPrice(device.price, lang)}
