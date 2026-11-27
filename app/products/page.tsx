@@ -48,8 +48,9 @@ function ProductsContent() {
     const query = useMemo(() => parseDeviceQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
     const queryRef = useRef(query);
     queryRef.current = query;
-    const pageSize = admin ? ADMIN_PAGE_SIZE : GUEST_PAGE_SIZE;
-    const { data, loading, error, reload } = useDeviceList(query, pageSize, lang);
+    const isAdmin = Boolean(admin);
+    const pageSize = isAdmin ? ADMIN_PAGE_SIZE : GUEST_PAGE_SIZE;
+    const { data, loading, error, reload } = useDeviceList(query, pageSize, lang, isAdmin);
 
     const [categories, setCategories] = useState<DeviceCategory[]>([]);
     const [categoriesLoaded, setCategoriesLoaded] = useState(false);
@@ -87,7 +88,7 @@ function ProductsContent() {
     useEffect(() => {
         loadCategories();
         loadBrands();
-    }, [loadCategories, loadBrands]);
+    }, [loadCategories, loadBrands, isAdmin]);
 
     // Every filter change goes through the URL, so Back and shared links keep working.
     const go = useCallback(

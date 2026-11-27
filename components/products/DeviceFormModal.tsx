@@ -163,7 +163,7 @@ export default function DeviceFormModal({
     [categories, form.category],
   );
   const isInverter = selectedCategory?.specType === "inverter";
-  const categoryMarkup = selectedCategory?.markup ?? 0;
+  const categoryMarkup = selectedCategory?.markup;
 
   const setField = (k: keyof FormState) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -313,7 +313,8 @@ export default function DeviceFormModal({
 
   const trimmedCost = form.costPrice.trim();
   const validCost = trimmedCost !== "" && /^\d+$/.test(trimmedCost) ? Number(trimmedCost) : null;
-  const estimatedSale = validCost !== null ? validCost + categoryMarkup : null;
+  const estimatedSale =
+    validCost !== null && categoryMarkup !== undefined ? validCost + categoryMarkup : null;
 
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -407,13 +408,19 @@ export default function DeviceFormModal({
               <input id="df-costPrice" className={inputCls} type="number" min={0} step={1} value={form.costPrice} onChange={setField("costPrice")} aria-invalid={invalid("costPrice")} aria-describedby={describedBy("costPrice")} />
               <FieldError id="df-costPrice" message={fieldErrors.costPrice} />
               <div className="mt-1.5 text-[12px] text-stone-600 bg-stone-50 border border-stone-200/80 rounded-xl px-3.5 py-2">
-                {estimatedSale !== null ? (
+                {estimatedSale !== null && categoryMarkup !== undefined ? (
                   <>
                     <span className="font-bold text-green-700">Giá bán dự kiến: {formatVnd(estimatedSale)}</span>{" "}
                     <span className="text-stone-500">
                       (= giá nhập {formatVnd(validCost!)} + khoản cộng {formatVnd(categoryMarkup)})
                     </span>
                   </>
+                ) : categoryMarkup === undefined ? (
+                  <span className="text-stone-500">
+                    {selectedCategory
+                      ? "Đang tải khoản cộng danh mục..."
+                      : "Chọn danh mục để xem giá bán dự kiến (= giá nhập + khoản cộng)."}
+                  </span>
                 ) : (
                   <span className="text-stone-500">
                     Chưa nhập giá → hiển thị &quot;Liên hệ báo giá&quot; (khoản cộng danh mục hiện tại: {formatVnd(categoryMarkup)})

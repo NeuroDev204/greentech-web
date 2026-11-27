@@ -47,7 +47,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
     if (!open) return;
     const next: Record<string, string> = {};
     for (const c of categories) {
-      next[c._id] = String(c.markup ?? 0);
+      next[c._id] = c.markup !== undefined ? String(c.markup) : "";
     }
     setMarkupDrafts(next);
   }, [open, categories]);
@@ -122,11 +122,15 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   };
 
   const confirmMarkupChange = (c: DeviceCategory, nextMarkup: number): boolean => {
-    const oldMarkup = c.markup ?? 0;
-    if (oldMarkup === nextMarkup) return true;
     const count = c.deviceCount ?? 0;
+    if (c.markup === undefined) {
+      return confirm(
+        `Đặt khoản cộng của danh mục "${c.nameVi}" thành ${formatVnd(nextMarkup)}? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
+      );
+    }
+    if (c.markup === nextMarkup) return true;
     return confirm(
-      `Đổi khoản cộng của danh mục "${c.nameVi}" từ ${formatVnd(oldMarkup)} thành ${formatVnd(nextMarkup)}? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
+      `Đổi khoản cộng của danh mục "${c.nameVi}" từ ${formatVnd(c.markup)} thành ${formatVnd(nextMarkup)}? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
     );
   };
 
@@ -151,17 +155,25 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   };
 
   const saveEdit = (c: DeviceCategory) => {
-    const markup = parseMarkup(editMarkup);
-    if (markup === null) {
-      setFieldError("Khoản cộng phải là số nguyên không âm.");
-      return;
+    const raw = editMarkup.trim();
+    const payload: { nameVi: string; specType: string; markup?: number } = {
+      nameVi: editVi.trim(),
+      specType: editSpecType,
+    };
+    if (c.markup !== undefined || raw !== "") {
+      const markup = parseMarkup(raw);
+      if (markup === null) {
+        setFieldError("Khoản cộng phải là số nguyên không âm.");
+        return;
+      }
+      if (!confirmMarkupChange(c, markup)) return;
+      payload.markup = markup;
     }
-    if (!confirmMarkupChange(c, markup)) return;
     run(async () => {
       const res = await apiRequest<DeviceCategory>("/device-categories/" + c._id, {
         method: "PUT",
         headers: JSON_HEADERS,
-        body: JSON.stringify({ nameVi: editVi.trim(), specType: editSpecType, markup }),
+        body: JSON.stringify(payload),
       });
       setEditId(null);
       afterSave(res, "Đã cập nhật danh mục.");
@@ -169,7 +181,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   };
 
   const saveMarkupRow = (c: DeviceCategory) => {
-    const markup = parseMarkup(markupDrafts[c._id] ?? "0");
+    const markup = parseMarkup(markupDrafts[c._id] ?? "");
     if (markup === null) {
       setFieldError("Khoản cộng phải là số nguyên không âm.");
       return;
@@ -211,8 +223,9 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
           {categories.length === 0 && <p className="text-xs text-stone-400">Chưa có danh mục nào. Hãy tạo danh mục trước khi thêm thiết bị.</p>}
           <ul className="divide-y divide-stone-100">
             {categories.map((c) => {
-              const draftVal = markupDrafts[c._id] ?? String(c.markup ?? 0);
-              const markupDirty = draftVal.trim() !== String(c.markup ?? 0);
+              const baseMarkup = c.markup !== undefined ? String(c.markup) : "";
+              const draftVal = markupDrafts[c._id] ?? baseMarkup;
+              const markupDirty = draftVal.trim() !== baseMarkup;
               return editId === c._id ? (
                 <li key={c._id} className="py-3 space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -235,6 +248,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                         type="number"
                         min={0}
                         step={1}
+                        placeholder={c.markup === undefined ? "Giữ nguyên" : undefined}
                         className={inputCls + " w-36"}
                         value={editMarkup}
                         onChange={(e) => {
@@ -295,6 +309,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                       min={0}
                       step={1}
                       disabled={busy}
+                      placeholder={c.markup === undefined ? "—" : undefined}
                       value={draftVal}
                       onChange={(e) => {
                         setMarkupDrafts((prev) => ({ ...prev, [c._id]: e.target.value }));
@@ -322,7 +337,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                         setEditId(c._id);
                         setEditVi(c.nameVi);
                         setEditSpecType(c.specType ?? "");
-                        setEditMarkup(String(c.markup ?? 0));
+                        setEditMarkup(c.markup !== undefined ? String(c.markup) : "");
                         setFieldError("");
                       }}
                       className="p-2 rounded-full text-stone-500 hover:bg-stone-100 disabled:opacity-50 cursor-pointer"

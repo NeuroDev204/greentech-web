@@ -9,7 +9,7 @@ import { DeviceQuery, apiListPath, normalizeDevicePage } from "./deviceQuery";
  * Loads one page of devices for the URL query. A newer query aborts the previous request, so a slow
  * answer can never overwrite a fresher one; the previous page stays visible while the next loads.
  */
-export function useDeviceList(query: DeviceQuery, pageSize: number, lang: "vi" | "en") {
+export function useDeviceList(query: DeviceQuery, pageSize: number, lang: "vi" | "en", isAdmin = false) {
   const [data, setData] = useState<DevicePage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -32,7 +32,7 @@ export function useDeviceList(query: DeviceQuery, pageSize: number, lang: "vi" |
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [q, category, brand, type, phase, power, sort, page, pageSize, lang, tick]);
+  }, [q, category, brand, type, phase, power, sort, page, pageSize, lang, isAdmin, tick]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { data, loading, error, reload };
