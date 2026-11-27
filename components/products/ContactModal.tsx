@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { X, Phone, Mail, Facebook } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { CONTACT } from "@/lib/contact";
+import { useFocusTrap } from "./useFocusTrap";
 
 interface ContactModalProps {
   open: boolean;
@@ -13,6 +14,8 @@ interface ContactModalProps {
 export default function ContactModal({ open, onClose }: ContactModalProps) {
   const { lang } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -51,7 +54,7 @@ export default function ContactModal({ open, onClose }: ContactModalProps) {
       aria-label={title}
     >
       <div className="absolute inset-0 bg-green-950/50 backdrop-blur-sm fade-up" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-white rounded-[2rem] clay fade-up p-6 sm:p-8">
+      <div ref={panelRef} className="relative w-full max-w-md bg-white rounded-[2rem] clay fade-up p-6 sm:p-8">
         <button
           ref={closeRef}
           onClick={onClose}

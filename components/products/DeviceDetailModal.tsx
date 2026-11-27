@@ -5,23 +5,30 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
+import { useFocusTrap } from "./useFocusTrap";
 
 interface DeviceDetailModalProps {
   device: Device | null;
   onClose: () => void;
   onContact: () => void;
+  /** false while another modal (contact) is stacked on top */
+  active?: boolean;
 }
 
-export default function DeviceDetailModal({ device, onClose, onContact }: DeviceDetailModalProps) {
+export default function DeviceDetailModal({ device, onClose, onContact, active = true }: DeviceDetailModalProps) {
   const { lang } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useFocusTrap(panelRef, !!device && active);
 
   useEffect(() => {
     if (!device) return;
     const trigger = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && activeRef.current) onClose();
     };
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -51,7 +58,7 @@ export default function DeviceDetailModal({ device, onClose, onContact }: Device
       aria-label={name}
     >
       <div className="absolute inset-0 bg-green-950/50 backdrop-blur-sm fade-up" onClick={onClose} />
-      <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white rounded-[2rem] clay fade-up">
+      <div ref={panelRef} className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white rounded-[2rem] clay fade-up">
         <button
           ref={closeRef}
           onClick={onClose}

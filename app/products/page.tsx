@@ -130,7 +130,7 @@ export default function ProductsPage() {
                     </>
                 )}
             </div>
-            <DeviceDetailModal device={selected} onClose={closeDetail} onContact={openContact} />
+            <DeviceDetailModal device={selected} onClose={closeDetail} onContact={openContact} active={!contactOpen} />
             <ContactModal open={contactOpen} onClose={closeContact} />
         </div>
     );
