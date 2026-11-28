@@ -1,4 +1,4 @@
-// Creates the admin user from ADMIN_EMAIL / ADMIN_PASSWORD unless one with that email exists.
+// Creates or updates the admin user from ADMIN_EMAIL / ADMIN_PASSWORD (bcrypt cost 10).
 // Usage: DATABASE_URL=... ADMIN_EMAIL=... ADMIN_PASSWORD=... node scripts/seed-admin.mjs
 import pg from "pg";
 import bcrypt from "bcryptjs";
@@ -11,15 +11,14 @@ if (!DATABASE_URL || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 1 });
 try {
-  const email = ADMIN_EMAIL.toLowerCase();
-  const existing = await pool.query("SELECT 1 FROM users WHERE email = $1", [email]);
-  if (existing.rowCount > 0) {
-    console.log("admin account already exists");
-  } else {
-    const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
-    await pool.query("INSERT INTO users (username, email, password, is_active) VALUES ('admin', $1, $2, true)", [email, hash]);
-    console.log("default admin account created");
-  }
+  const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
+  const r = await pool.query(
+    `INSERT INTO users (username, email, password, is_active) VALUES ('admin', $1, $2, true)
+     ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password, is_active = true
+     RETURNING (xmax = 0) AS created`,
+    [ADMIN_EMAIL.toLowerCase(), hash],
+  );
+  console.log(r.rows[0].created ? "admin account created" : "admin account updated");
 } finally {
   await pool.end();
 }
