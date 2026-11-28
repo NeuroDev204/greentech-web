@@ -117,7 +117,8 @@ export async function presignUpload(p: {
       ContentType: p.contentType,
       ContentLength: p.size,
     }),
-    { expiresIn: PRESIGN_EXPIRES_SECONDS },
+    // content-type must be a signed header, or a client could PUT text/html under an image URL.
+    { expiresIn: PRESIGN_EXPIRES_SECONDS, signableHeaders: new Set(["content-type"]) },
   );
   return { uploadUrl, publicUrl: publicUrl(key), key };
 }
@@ -130,6 +131,15 @@ function isNotFound(e: unknown): boolean {
 async function removeKey(key: string): Promise<void> {
   const c = cfg();
   await s3().send(new DeleteObjectCommand({ Bucket: c.s3.bucket, Key: c.s3.keyPrefix + key }));
+}
+
+// Best-effort removal of a rejected object: a failed delete is logged and never replaces the domain error.
+async function discard(key: string): Promise<void> {
+  try {
+    await removeKey(key);
+  } catch (e) {
+    console.error(`media discard ${key}:`, e);
+  }
 }
 
 // Logs the underlying storage error (it would otherwise be lost) and returns the user-facing 503.
@@ -152,16 +162,22 @@ export async function verifyUploaded(url: string, folder: Folder): Promise<void>
   const c = cfg();
   const Key = c.s3.keyPrefix + key;
   let size: number;
+  let storedType: string;
   try {
     const head = await s3().send(new HeadObjectCommand({ Bucket: c.s3.bucket, Key }));
     size = head.ContentLength ?? 0;
+    storedType = (head.ContentType ?? "").split(";")[0].trim().toLowerCase();
   } catch (e) {
     if (isNotFound(e)) throw invalidImage();
     throw mediaUnavailable("head", Key, e);
   }
   if (size > MAX_FILE_SIZE) {
-    await removeKey(key);
+    await discard(key);
     throw fail("FILE_TOO_LARGE", "Ảnh vượt quá 5 MB.");
+  }
+  if (!ALLOWED_TYPES.has(storedType)) {
+    await discard(key);
+    throw fail("FILE_TYPE_NOT_ALLOWED", "Chỉ chấp nhận ảnh JPG, PNG, WEBP hoặc GIF.");
   }
   let head: Uint8Array;
   try {
@@ -171,8 +187,8 @@ export async function verifyUploaded(url: string, folder: Folder): Promise<void>
     if (isNotFound(e)) throw invalidImage();
     throw mediaUnavailable("get", Key, e);
   }
-  if (!sniffImageType(head)) {
-    await removeKey(key);
+  if (sniffImageType(head) !== storedType) {
+    await discard(key);
     throw fail("FILE_TYPE_NOT_ALLOWED", "Chỉ chấp nhận ảnh JPG, PNG, WEBP hoặc GIF.");
   }
 }
