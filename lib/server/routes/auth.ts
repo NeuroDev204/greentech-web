@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { TOKEN_TTL_SECONDS, newToken, requireUser, sessionCookie } from "../auth.ts";
 import { getConfig } from "../config.ts";
 import { errStatus, handle, json } from "../http.ts";
-import { checkLogin, clearFailures, clientIp, recordFailure } from "../loginLimit.ts";
+import { clearFailures, clientIp, reserveAttempt } from "../loginLimit.ts";
 import { getUserByEmail, type User } from "../users.ts";
 
 // Compared when no usable account exists, so response time does not reveal whether it does.
@@ -27,13 +27,12 @@ export const login = handle(async (req) => {
   if (typeof password !== "string" || password === "") throw errStatus(400, "Password is required and must be a string");
 
   const ip = clientIp(req);
-  await checkLogin(email, ip);
+  await reserveAttempt(email, ip); // counts and records the attempt before bcrypt runs
 
   const u = await getUserByEmail(email);
   const usable = u !== null && u.isActive;
   const ok = await bcrypt.compare(password, usable ? u.passwordHash : dummyHash);
   if (!ok || !usable) {
-    await recordFailure(email, ip);
     throw errStatus(401, "Invalid credentials");
   }
   await clearFailures(email);
