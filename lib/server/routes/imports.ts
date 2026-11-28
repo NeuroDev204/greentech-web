@@ -3,7 +3,7 @@ import { apply } from "../catalogimport/apply.ts";
 import type { Report } from "../catalogimport/apply.ts";
 import { MAX_FILE_BYTES, parse } from "../catalogimport/parse.ts";
 import { getPool } from "../db.ts";
-import { fail, handle, json } from "../http.ts";
+import { AppError, fail, handle, json } from "../http.ts";
 
 const TOO_LARGE = "Tệp vượt quá dung lượng tối đa 4 MB.";
 const PICK_FILE = "Vui lòng chọn tệp Excel (.xlsx).";
@@ -31,6 +31,7 @@ async function run(req: Request, commit: boolean): Promise<Report> {
   const { rows, errors: parseErrs, totalRows } = await parse(buf);
 
   const client = await getPool().connect();
+  let broken: Error | undefined; // released with the error so a broken connection is destroyed
   try {
     await client.query("BEGIN");
     const rep = await apply(client, rows, user.id);
@@ -47,14 +48,16 @@ async function run(req: Request, commit: boolean): Promise<Report> {
     await client.query("COMMIT");
     return rep;
   } catch (err) {
+    if (!(err instanceof AppError)) broken = err instanceof Error ? err : new Error(String(err));
     try {
       await client.query("ROLLBACK"); // no-op when already rolled back
-    } catch {
+    } catch (rollbackErr) {
       // the original error is the one worth reporting
+      broken = rollbackErr instanceof Error ? rollbackErr : new Error(String(rollbackErr));
     }
     throw err;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }
 
