@@ -58,6 +58,11 @@ export function loadConfig(env: Env = process.env): Config {
     if (c.s3.secretAccessKey.length < 10 || placeholder(c.s3.secretAccessKey)) {
       throw new Error("S3_SECRET_ACCESS_KEY must be at least 10 characters and not a change-me placeholder in production");
     }
+    if (!c.s3.endpoint) throw new Error("S3_ENDPOINT is required in production");
+    if (!env.S3_BUCKET) throw new Error("S3_BUCKET is required in production");
+    if (c.s3.keyPrefix !== "" && !c.s3.keyPrefix.endsWith("/")) {
+      throw new Error("S3_KEY_PREFIX must be empty or end with / in production");
+    }
     if (!validAbsoluteHttpUrl(c.mediaPublicUrl)) {
       throw new Error("MEDIA_PUBLIC_URL must be an absolute http(s) URL in production");
     }

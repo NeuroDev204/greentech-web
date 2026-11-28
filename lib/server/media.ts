@@ -72,11 +72,14 @@ export function objectKey(folder: string, original: string, now: Date): string {
 // MEDIA_PUBLIC_URL/<S3_KEY_PREFIX><key>
 export function publicUrl(key: string): string {
   const c = cfg();
+  // An empty base would yield relative URLs that look like ours; refuse instead.
+  if (!c.mediaPublicUrl) throw new Error("MEDIA_PUBLIC_URL is not configured");
   return `${c.mediaPublicUrl}/${c.s3.keyPrefix}${key.replace(/^\/+/, "")}`;
 }
 
 // The object key of a URL this store produced; null for other hosts, folders or path tricks.
 export function keyFromUrl(url: string, folder?: Folder): string | null {
+  if (!cfg().mediaPublicUrl) return null;
   const prefix = publicUrl("");
   if (!url.startsWith(prefix)) return null;
   const key = url.slice(prefix.length);
