@@ -23,7 +23,7 @@ Cách đặt `DOCKER_HOST` và giữ WSL sống xem mục 0 của runbook cũ �
 
 1. Vercel → project `greentech-web` → Storage / Marketplace → thêm **Neon**. Chọn region **Singapore** (`aws-ap-southeast-1`), cùng vùng với Vercel Functions (`sin1`, đã đặt trong `vercel.json`).
 2. Marketplace tự thêm biến chuỗi kết nối vào project. Kiểm tra tên biến thực tế trong Settings → Environment Variables. API đọc `DATABASE_URL`: phải là chuỗi **pooled** (host có `-pooler`). Nếu Marketplace đặt tên khác, tự thêm `DATABASE_URL` với chuỗi pooled.
-3. Đặt timeout truy vấn cho role (bộ pooler của Neon không nhận tham số khởi động, và migration tự gỡ timeout nên phải đặt sau khi migrate):
+3. Đặt timeout truy vấn cho role (bộ pooler của Neon không nhận tham số khởi động, và migration tự gỡ timeout nên phải đặt **sau** lần `db-migrate` cuối của ngày chuyển, mục 5.2; có thể thử trước trên nhánh thử):
    ```
    ALTER ROLE <role> SET statement_timeout = '5s';
    ```
@@ -75,17 +75,21 @@ Ghi chú:
 
 ## 4. Migration và tạo admin
 
-Chạy tay từ máy của bạn (không chạy khi function khởi động). Lấy biến production về trước:
+Chạy tay từ máy của bạn (không chạy khi function khởi động).
+
+**Quy tắc quan trọng: trước ngày chuyển, KHÔNG BAO GIỜ chạy `db-migrate` hay `seed-admin` lên database Neon PRODUCTION.** Database production phải còn **trống** cho tới lúc khôi phục bản dump ở ngày chuyển (mục 5). Mọi việc thử (deploy preview, khôi phục thử) dùng một **nhánh Neon thử** hoặc một database tạm riêng, với chuỗi kết nối của nhánh đó:
 ```
-vercel env pull .env.production.local --environment=production
+DATABASE_URL="<chuỗi nhánh Neon thử, không pooled>" node scripts/db-migrate.mjs
+DATABASE_URL="<chuỗi nhánh Neon thử, không pooled>" ADMIN_EMAIL=... ADMIN_PASSWORD=... node scripts/seed-admin.mjs
 ```
-(file `.env.production.local` bị git bỏ qua; xóa sau khi xong.) Rồi:
-```
-node --env-file=.env.production.local scripts/db-migrate.mjs
-ADMIN_EMAIL=... ADMIN_PASSWORD=... node --env-file=.env.production.local scripts/seed-admin.mjs
-```
-- `db-migrate` giữ advisory lock như bản Go, chạy lại được nhiều lần; chạy **trước khi deploy** bản có migration mới. Sau lần migrate đầu, đặt `statement_timeout` cho role (mục 1.3).
-- **(R8)** `seed-admin` **tạo hoặc cập nhật** admin theo `ADMIN_EMAIL`/`ADMIN_PASSWORD`: chạy lại sẽ **đặt lại mật khẩu admin** về `ADMIN_PASSWORD`. Dùng cả để đổi mật khẩu.
+- `db-migrate` không có bảng ghi nhớ phiên bản: nó chạy lại **toàn bộ** các file SQL `0001`–`0005` (viết sao cho chạy lại được), có advisory lock như bản Go. Vì vậy nó phải chạy **sau** khi khôi phục dump, không phải trước. Với bản có migration mới sau này, chạy nó **trước khi deploy** bản đó.
+- Khi database production đã có dữ liệu (sau ngày chuyển), lấy biến production về rồi chạy:
+  ```
+  vercel env pull .env.production.local --environment=production
+  node --env-file=.env.production.local scripts/db-migrate.mjs
+  ```
+  (file `.env.production.local` bị git bỏ qua; xóa sau khi xong.) Phải thấy dòng `migrations applied`.
+- **(R8)** `seed-admin` **tạo hoặc cập nhật** admin theo `ADMIN_EMAIL`/`ADMIN_PASSWORD`: chạy lại sẽ **đặt lại mật khẩu admin** về `ADMIN_PASSWORD`. Dùng cả để đổi mật khẩu. Production đã có tài khoản admin từ bản dump, nên không cần chạy `seed-admin` ở ngày chuyển; chỉ chạy khi muốn đặt lại mật khẩu.
 - Đăng nhập sai nhiều lần bị khóa tạm theo email và IP (bảng `login_attempts`, migration 0005). Ngưỡng và thời gian khóa xem `lib/server/loginLimit.ts`. Khi bị khóa, API trả `TOO_MANY_ATTEMPTS` (429).
 - Seed sản phẩm mẫu (`scripts/seed-products.mjs`) chỉ dùng khi dev.
 
@@ -98,17 +102,28 @@ ADMIN_EMAIL=... ADMIN_PASSWORD=... node --env-file=.env.production.local scripts
    rclone sync minio:greentech r2:<bucket>/greentech --progress
    ```
    Preview dùng URL `r2.dev` (hoặc subdomain thử) làm `MEDIA_PUBLIC_URL`.
-3. Deploy bản web mới lên **preview** Vercel, trỏ nhánh Neon thử: chạy migration, nạp một bản dump thử, kiểm tra hết chức năng.
+3. Deploy bản web mới lên **preview** Vercel, trỏ một **nhánh Neon thử** (không phải production), và **diễn tập đúng thứ tự của ngày chuyển** trên nhánh đó: nhánh trống → khôi phục bản dump → so số dòng → `db-migrate`. Cụ thể:
+   ```
+   psql "<chuỗi nhánh thử, không pooled>" -f move.sql
+   DATABASE_URL="<chuỗi nhánh thử, không pooled>" node scripts/db-migrate.mjs     # phải in: migrations applied
+   ```
+   Kiểm tra: số dòng từng bảng bằng với máy nhà; `SELECT count(*) FROM login_attempts;` chạy được (trả 0, chứng tỏ migration 0005 đã thêm bảng); `curl -s <URL preview>/api/devices` (như khách) trả danh sách thiết bị; rồi kiểm tra hết chức năng. Chưa diễn tập thành công thì không sang ngày chuyển. Xóa nhánh thử sau khi xong, hoặc làm lại từ nhánh trống nếu cần diễn tập lần nữa.
 
 **Ngày chuyển**
 1. **Tạm dừng sửa admin** (chủ shop xác nhận giờ).
-2. `pg_dump` từ máy nhà rồi khôi phục vào Neon production (dùng chuỗi **không** pooled). Đối chiếu số dòng từng bảng ở hai bên.
+2. Database Neon production lúc này còn **trống** (chưa từng chạy `db-migrate`/`seed-admin`). `pg_dump` từ máy nhà (cả cấu trúc lẫn dữ liệu), khôi phục vào Neon production bằng `psql`, so số dòng từng bảng, **rồi mới** chạy `db-migrate`:
    ```
-   docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --no-owner -f /tmp/move.sql "$POSTGRES_DB"'
+   docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" --no-owner --no-privileges -f /tmp/move.sql "$POSTGRES_DB"'
    docker compose cp postgres:/tmp/move.sql ./move.sql
-   psql "<chuỗi Neon không pooled>" -f move.sql
+   docker compose exec -T postgres rm /tmp/move.sql
+   psql "<chuỗi Neon production, không pooled>" -f move.sql
    ```
-   (Chạy `db-migrate` ở mục 4 trước hoặc sau khôi phục tùy dump có kèm bảng `schema_migrations` hay không; kiểm tra kết quả bằng cách đếm dòng.) Rồi đặt lại `statement_timeout` cho role (mục 1.3).
+   Ghi file **trong container** rồi `cp` ra (không dùng `>` của PowerShell, làm hỏng mã hóa file). Bản dump đã chứa bảng, trigger, hàm và các lệnh `CREATE EXTENSION` (`pgcrypto`, `unaccent`, `pg_trgm`); nếu `psql` báo thiếu quyền tạo extension, tạo ba extension này trong SQL Editor của Neon rồi khôi phục lại từ database trống.
+   Đối chiếu số dòng từng bảng ở máy nhà và ở Neon (chạy cùng một câu `SELECT count(*) FROM <bảng>` cho từng bảng, kể cả `users`, `products`, `devices`, `device_categories`, `brands`). Chỉ khi khớp mới tiếp tục:
+   ```
+   DATABASE_URL="<chuỗi Neon production, không pooled>" node scripts/db-migrate.mjs
+   ```
+   Script chạy lại được: nó thêm bảng `login_attempts` của migration 0005 và áp lại `0001`–`0004` mà không hại gì. Chủ shop phải thấy dòng **`migrations applied`**. Kiểm tra `SELECT count(*) FROM login_attempts;` trả 0. Cuối cùng đặt `statement_timeout` cho role (mục 1.3).
 3. `rclone` đồng bộ **lần cuối** bucket MinIO `greentech` sang R2 dưới tiền tố `greentech/`. Đối chiếu số object (`rclone size` hoặc `rclone check` ở hai bên).
 4. **Xóa hostname `img.gtsol.vn` khỏi tunnel**, rồi gắn `img.gtsol.vn` làm **custom domain của bucket R2**. Ảnh gián đoạn vài phút.
 5. **SQL đổi host ảnh.** Trước hết đếm các tiền tố đang có (không ghi gì):
