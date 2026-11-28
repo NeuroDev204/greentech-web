@@ -132,6 +132,12 @@ async function removeKey(key: string): Promise<void> {
   await s3().send(new DeleteObjectCommand({ Bucket: c.s3.bucket, Key: c.s3.keyPrefix + key }));
 }
 
+// Logs the underlying storage error (it would otherwise be lost) and returns the user-facing 503.
+function mediaUnavailable(op: string, key: string, err: unknown): Error {
+  console.error(`media ${op} ${key}:`, err);
+  return fail("MEDIA_UNAVAILABLE", "Kho ảnh tạm thời không phản hồi, vui lòng thử lại.");
+}
+
 function invalidImage(): Error {
   const f = new FieldErrors();
   f.add("image", "Ảnh tải lên không hợp lệ, vui lòng chọn lại ảnh.");
@@ -151,7 +157,7 @@ export async function verifyUploaded(url: string, folder: Folder): Promise<void>
     size = head.ContentLength ?? 0;
   } catch (e) {
     if (isNotFound(e)) throw invalidImage();
-    throw fail("MEDIA_UNAVAILABLE", "Kho ảnh tạm thời không phản hồi, vui lòng thử lại.");
+    throw mediaUnavailable("head", Key, e);
   }
   if (size > MAX_FILE_SIZE) {
     await removeKey(key);
@@ -163,7 +169,7 @@ export async function verifyUploaded(url: string, folder: Folder): Promise<void>
     head = (await obj.Body?.transformToByteArray()) ?? new Uint8Array();
   } catch (e) {
     if (isNotFound(e)) throw invalidImage();
-    throw fail("MEDIA_UNAVAILABLE", "Kho ảnh tạm thời không phản hồi, vui lòng thử lại.");
+    throw mediaUnavailable("get", Key, e);
   }
   if (!sniffImageType(head)) {
     await removeKey(key);
