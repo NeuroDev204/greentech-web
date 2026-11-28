@@ -32,7 +32,7 @@ export default function ChemitekPage() {
     const [activeAbbr, setActiveAbbr] = useState<string | null>(null);
 
     useEffect(() => {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
         fetch(`${apiUrl}/products`)
             .then((res) => res.json())
             .then((data) => {

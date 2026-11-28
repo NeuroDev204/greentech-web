@@ -69,7 +69,7 @@ function ProductsContent() {
 
     const loadCategories = useCallback(async () => {
         try {
-            setCategories(await adminApi<DeviceCategory[]>("/device-categories"));
+            setCategories(await adminApi<DeviceCategory[]>("/device-categories" + (isAdmin ? "?admin=1" : "")));
         } catch (err) {
             // Not fatal: the list shows its own error box with a Retry button. warn (not error) so the
             // Next dev overlay does not pop up just because the API is not running.
@@ -77,14 +77,14 @@ function ProductsContent() {
         } finally {
             setCategoriesLoaded(true);
         }
-    }, []);
+    }, [isAdmin]);
     const loadBrands = useCallback(async () => {
         try {
-            setBrands(await adminApi<Brand[]>("/brands"));
+            setBrands(await adminApi<Brand[]>("/brands" + (isAdmin ? "?admin=1" : "")));
         } catch (err) {
             console.warn("Could not load brands:", err);
         }
-    }, []);
+    }, [isAdmin]);
     useEffect(() => {
         loadCategories();
         loadBrands();

@@ -83,7 +83,7 @@ export function toSearchParams(q: DeviceQuery): string {
 }
 
 /** The API path (relative to API_BASE_URL) that returns this page. */
-export function apiListPath(q: DeviceQuery, pageSize: number, lang: "vi" | "en"): string {
+export function apiListPath(q: DeviceQuery, pageSize: number, lang: "vi" | "en", isAdmin = false): string {
   const p = new URLSearchParams();
   if (q.q) p.set("q", q.q);
   if (q.category) p.set("category", q.category);
@@ -99,6 +99,7 @@ export function apiListPath(q: DeviceQuery, pageSize: number, lang: "vi" | "en")
   p.set("page", String(q.page));
   p.set("pageSize", String(pageSize));
   p.set("lang", lang);
+  if (isAdmin) p.set("admin", "1");
   return "/devices?" + p.toString();
 }
 

@@ -6,6 +6,7 @@ import { Brand, Device, DeviceCategory, formatPrice, formatVnd } from "@/lib/dev
 import { ApiError, ApiWarning, apiRequest } from "@/lib/api";
 import { composeInverterName } from "@/lib/inverterName";
 import { resizeImage } from "@/lib/resizeImage";
+import { uploadImage } from "@/lib/uploadImage";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { useNotify } from "@/components/ui/NotifyProvider";
 import { inputCls, labelCls } from "@/components/products/adminUi";
@@ -279,12 +280,12 @@ export default function DeviceFormModal({
     }
     fd.append("shortDescVi", form.shortDescVi.trim());
     fd.append("descriptionVi", form.descriptionVi.trim());
-    if (file) fd.append("image", file);
 
     submittingRef.current = true;
     setSubmitting(true);
     setFieldErrors({});
     try {
+      if (file) fd.append("imageUrl", await uploadImage(file, "devices"));
       const res = await apiRequest<Device>(device ? "/devices/" + device._id : "/devices", {
         method: device ? "PUT" : "POST",
         body: fd,

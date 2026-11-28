@@ -20,7 +20,7 @@ export function useDeviceList(query: DeviceQuery, pageSize: number, lang: "vi" |
     const controller = new AbortController();
     const current: DeviceQuery = { q, category, brand, type, phase, power, sort, page };
     setLoading(true);
-    apiRequest<unknown>(apiListPath(current, pageSize, lang), { signal: controller.signal })
+    apiRequest<unknown>(apiListPath(current, pageSize, lang, isAdmin), { signal: controller.signal })
       .then((res) => {
         setData(normalizeDevicePage(res.data, current, pageSize));
         setError(null);

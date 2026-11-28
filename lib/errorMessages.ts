@@ -46,6 +46,7 @@ const TABLE: Record<string, Entry> = {
   NETWORK_ERROR: { viTitle: "Không kết nối được máy chủ", viAction: "Kiểm tra kết nối mạng rồi thử lại.", enTitle: "Cannot reach the server", enBody: "The server could not be reached.", enAction: "Check your network connection and try again." },
   TIMEOUT: { viTitle: "Máy chủ không phản hồi", viAction: "Thử lại sau ít phút.", enTitle: "The server did not respond", enBody: "The request took longer than 15 seconds.", enAction: "Try again in a moment." },
   BAD_RESPONSE: { viTitle: "Máy chủ trả về dữ liệu lạ", viAction: "Thử lại sau; nếu vẫn lỗi hãy báo bộ phận kỹ thuật.", enTitle: "Unexpected server response", enBody: "The server sent a response the app cannot read.", enAction: "Try again later; if it persists, contact support." },
+  TOO_MANY_ATTEMPTS: { viTitle: "Thử đăng nhập quá nhiều lần", viAction: "Đợi vài phút rồi thử lại.", enTitle: "Too many attempts", enBody: "Too many failed sign-in attempts.", enAction: "Wait a few minutes and try again." },
   TRANSLATION_FAILED: { viTitle: "Chưa dịch được sang tiếng Anh", viAction: "Bấm \"Dịch lại\" để thử lại.", enTitle: "English translation failed", enBody: "The item was saved but could not be translated yet.", enAction: "Use \"Retranslate\" to try again." },
 };
 

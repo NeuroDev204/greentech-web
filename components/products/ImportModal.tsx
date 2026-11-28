@@ -8,6 +8,8 @@ import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { useNotify } from "@/components/ui/NotifyProvider";
 import { ErrorBox } from "@/components/products/adminUi";
 
+const MAX_IMPORT_BYTES = 4 << 20;
+
 interface Props {
   open: boolean;
   onClose(): void;
@@ -61,6 +63,11 @@ export default function ImportModal({ open, onClose, onImported }: Props) {
     setFile(picked);
     setReport(null);
     setFileError("");
+    if (picked.size > MAX_IMPORT_BYTES) {
+      setFile(null);
+      setFileError("Tệp vượt quá dung lượng tối đa 4 MB.");
+      return;
+    }
     setPreviewing(true);
     try {
       const fd = new FormData();
@@ -143,7 +150,7 @@ export default function ImportModal({ open, onClose, onImported }: Props) {
           <div className="rounded-2xl bg-stone-50 border border-stone-200/80 p-4 text-[12px] text-stone-600 space-y-1.5">
             <p>
               <span className="font-bold text-stone-800">Cột bắt buộc (sheet đầu tiên, dòng 1):</span>{" "}
-              STT, Hãng, Tên sản phẩm, Công suất (kW), Pha, Loại inverter, Giá nhập (VNĐ); thêm cột "Mã" nếu muốn (tuỳ chọn). Tệp .xlsx tối đa 5 MB.
+              STT, Hãng, Tên sản phẩm, Công suất (kW), Pha, Loại inverter, Giá nhập (VNĐ); thêm cột "Mã" nếu muốn (tuỳ chọn). Tệp .xlsx tối đa 4 MB.
             </p>
             <p className="text-amber-800 font-medium">
               Lưu ý: sản phẩm được nhận diện theo <span className="font-bold">Hãng + Tên sản phẩm trong tệp</span>. Tên hiển thị trên web tự ghép thành
