@@ -126,7 +126,7 @@ export function parseListParams(params: URLSearchParams, defaultSize: number): L
 }
 
 // Makes user text match literally inside a LIKE pattern.
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => "\\" + m);
+export const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => "\\" + m);
 
 export type Facets = {
   categories: { _id: string; nameVi: string; nameEn: string; count: number }[];
@@ -145,7 +145,7 @@ export type DevicePage = {
 };
 
 // Matches device text, category name, or brand name (accent- and case-insensitively) against pattern $n.
-const searchCond = (n: number) =>
+export const searchCond = (n: number) =>
   `(d.search_text LIKE lower(f_unaccent($${n})) OR lower(f_unaccent(c.name_vi || ' ' || c.name_en)) LIKE lower(f_unaccent($${n})) OR lower(f_unaccent(COALESCE(b.name, ''))) LIKE lower(f_unaccent($${n})))`;
 
 async function run(sql: string, params: unknown[]) {
