@@ -3,7 +3,7 @@
 import { Search, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import type { Brand, FacetBrand, FacetValue } from "@/lib/devices";
-import type { CategoryOption, PowerRange, SortOrder } from "@/lib/deviceQuery";
+import type { CapacityRange, CategoryOption, PowerRange, SortOrder } from "@/lib/deviceQuery";
 
 interface ProductControlsBarProps {
   query: string;
@@ -23,11 +23,19 @@ interface ProductControlsBarProps {
   onPhaseChange: (value: string) => void;
   power: PowerRange;
   onPowerChange: (value: PowerRange) => void;
+  capacity: CapacityRange;
+  onCapacityChange: (value: CapacityRange) => void;
   sort: SortOrder;
   onSortChange: (sort: SortOrder) => void;
   hasActiveFilters?: boolean;
   onResetFilters?: () => void;
 }
+
+const CAPACITY_OPTIONS: { value: Exclude<CapacityRange, "">; label: string }[] = [
+  { value: "0-10", label: "≤ 10 kWh" },
+  { value: "10-15", label: "10–15 kWh" },
+  { value: "15-", label: "> 15 kWh" },
+];
 
 const POWER_OPTIONS: { value: Exclude<PowerRange, "">; label: string }[] = [
   { value: "0-5", label: "≤ 5 kW" },
@@ -55,6 +63,8 @@ export default function ProductControlsBar({
   onPhaseChange,
   power,
   onPowerChange,
+  capacity,
+  onCapacityChange,
   sort,
   onSortChange,
   hasActiveFilters,
@@ -138,6 +148,8 @@ export default function ProductControlsBar({
             <option value="price_desc">{lang === "vi" ? "Giá: Cao → Thấp" : "Price: High → Low"}</option>
             <option value="power_asc">{lang === "vi" ? "Công suất ↑" : "Power ↑"}</option>
             <option value="power_desc">{lang === "vi" ? "Công suất ↓" : "Power ↓"}</option>
+            <option value="capacity_asc">{lang === "vi" ? "Dung lượng pin ↑" : "Battery capacity ↑"}</option>
+            <option value="capacity_desc">{lang === "vi" ? "Dung lượng pin ↓" : "Battery capacity ↓"}</option>
             <option value="name_asc">{lang === "vi" ? "Tên: A → Z" : "Name: A → Z"}</option>
           </select>
         </div>
@@ -206,6 +218,20 @@ export default function ProductControlsBar({
         >
           <option value="">{lang === "vi" ? "Tất cả công suất" : "All power"}</option>
           {POWER_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={capacity}
+          onChange={(e) => onCapacityChange(e.target.value as CapacityRange)}
+          aria-label={lang === "vi" ? "Lọc theo dung lượng pin" : "Filter by battery capacity"}
+          className={selectCls}
+        >
+          <option value="">{lang === "vi" ? "Tất cả dung lượng pin" : "All battery capacities"}</option>
+          {CAPACITY_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>

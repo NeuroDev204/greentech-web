@@ -263,14 +263,18 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editSpecType === "inverter"}
-                      onChange={(e) => setEditSpecType(e.target.checked ? "inverter" : "")}
-                      className="rounded border-stone-300 text-green-600 focus:ring-green-600"
-                    />
-                    Danh mục biến tần (yêu cầu công suất, pha, loại)
+                  <label className="inline-flex items-center gap-2 text-xs text-stone-600">
+                    Loại thông số
+                    <select
+                      aria-label="Loại thông số của danh mục"
+                      value={editSpecType}
+                      onChange={(e) => setEditSpecType(e.target.value)}
+                      className={inputCls + " py-1.5 w-auto"}
+                    >
+                      <option value="">Không có</option>
+                      <option value="inverter">Biến tần (công suất, pha, loại)</option>
+                      <option value="battery">Pin lưu trữ (dung lượng, điện áp, loại pin)</option>
+                    </select>
                   </label>
                 </li>
               ) : (
@@ -279,9 +283,9 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                     <div className="font-semibold text-stone-800 flex flex-wrap items-center gap-1.5">
                       <span className="truncate">{c.nameVi}</span>
                       <span className="text-stone-400 font-normal text-xs">({c.deviceCount ?? 0} thiết bị)</span>
-                      {c.specType === "inverter" && (
+                      {(c.specType === "inverter" || c.specType === "battery") && (
                         <span className="text-[10px] font-bold uppercase tracking-wider bg-green-100 text-green-800 px-2 py-0.5 rounded-full">
-                          Biến tần
+                          {c.specType === "inverter" ? "Biến tần" : "Pin lưu trữ"}
                         </span>
                       )}
                     </div>
@@ -388,15 +392,19 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                 Thêm danh mục
               </button>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={newSpecType === "inverter"}
-                onChange={(e) => setNewSpecType(e.target.checked ? "inverter" : "")}
-                className="rounded border-stone-300 text-green-600 focus:ring-green-600"
-              />
-              Danh mục biến tần (yêu cầu công suất, pha, loại)
-            </label>
+            <label className="inline-flex items-center gap-2 text-xs text-stone-600">
+                    Loại thông số
+                    <select
+                      aria-label="Loại thông số của danh mục mới"
+                      value={newSpecType}
+                      onChange={(e) => setNewSpecType(e.target.value)}
+                      className={inputCls + " py-1.5 w-auto"}
+                    >
+                      <option value="">Không có</option>
+                      <option value="inverter">Biến tần (công suất, pha, loại)</option>
+                      <option value="battery">Pin lưu trữ (dung lượng, điện áp, loại pin)</option>
+                    </select>
+                  </label>
           </form>
         </div>
       </div>

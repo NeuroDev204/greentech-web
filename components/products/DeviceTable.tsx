@@ -39,8 +39,8 @@ export default function DeviceTable({
               <th className="py-3.5 px-4 w-32">{lang === "vi" ? "Hãng" : "Brand"}</th>
               <th className="py-3.5 px-4 w-56">{lang === "vi" ? "Tên sản phẩm" : "Product"}</th>
               <th className="py-3.5 px-4 w-20">{lang === "vi" ? "Ảnh" : "Image"}</th>
-              <th className="py-3.5 px-4 w-28 text-right">{lang === "vi" ? "Công suất" : "Power"}</th>
-              <th className="py-3.5 px-4 w-28">{lang === "vi" ? "Pha" : "Phase"}</th>
+              <th className="py-3.5 px-4 w-28 text-right">{lang === "vi" ? "Công suất / Dung lượng" : "Power / Capacity"}</th>
+              <th className="py-3.5 px-4 w-28">{lang === "vi" ? "Pha / Điện áp" : "Phase / Voltage"}</th>
               <th className="py-3.5 px-4 w-28">{lang === "vi" ? "Loại" : "Type"}</th>
               <th className="py-3.5 px-4">{lang === "vi" ? "Mô tả ngắn" : "Short description"}</th>
               <th className="py-3.5 px-4 w-36 text-right">{lang === "vi" ? "Giá nhập" : "Cost price"}</th>
@@ -87,13 +87,13 @@ export default function DeviceTable({
                     />
                   </td>
                   <td className="py-3.5 px-4 text-right font-semibold text-stone-700 whitespace-nowrap">
-                    {device.specs ? `${device.specs.powerKw} kW` : "—"}
+                    {device.specs ? `${device.specs.powerKw} kW` : device.batterySpecs ? `${device.batterySpecs.capacityKwh} kWh` : "—"}
                   </td>
                   <td className="py-3.5 px-4 text-stone-600 whitespace-nowrap">
-                    {device.specs?.phase || "—"}
+                    {device.specs?.phase || (device.batterySpecs?.voltageV ? `${device.batterySpecs.voltageV} V` : "—")}
                   </td>
                   <td className="py-3.5 px-4 text-stone-600 whitespace-nowrap">
-                    {device.specs?.inverterType || "—"}
+                    {device.specs?.inverterType || device.batterySpecs?.batteryType || "—"}
                   </td>
                   <td className="py-3.5 px-4 text-stone-600 max-w-xs">
                     <p className="line-clamp-2 leading-snug">{shortDesc}</p>

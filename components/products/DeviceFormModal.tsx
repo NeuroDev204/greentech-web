@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { X, Upload, AlertTriangle, Languages, Plus } from "lucide-react";
 import { Brand, Device, DeviceCategory, formatPrice, formatVnd } from "@/lib/devices";
 import { ApiError, ApiWarning, apiRequest } from "@/lib/api";
-import { composeInverterName } from "@/lib/inverterName";
+import { composeBatteryName, composeInverterName } from "@/lib/inverterName";
 import { salePrice } from "@/lib/pricing";
 import { resizeImage } from "@/lib/resizeImage";
 import { uploadImage } from "@/lib/uploadImage";
@@ -21,6 +21,10 @@ interface FormState {
   powerKw: string;
   phase: string;
   inverterType: string;
+  capacityKwh: string;
+  voltageV: string;
+  batteryType: string;
+  dodPercent: string;
   shortDescVi: string;
   descriptionVi: string;
 }
@@ -34,6 +38,10 @@ const emptyForm: FormState = {
   powerKw: "",
   phase: "",
   inverterType: "",
+  capacityKwh: "",
+  voltageV: "",
+  batteryType: "",
+  dodPercent: "",
   shortDescVi: "",
   descriptionVi: "",
 };
@@ -48,6 +56,10 @@ const FIELD_IDS: Record<string, string> = {
   powerKw: "df-powerKw",
   phase: "df-phase",
   inverterType: "df-inverterType",
+  capacityKwh: "df-capacityKwh",
+  voltageV: "df-voltageV",
+  batteryType: "df-batteryType",
+  dodPercent: "df-dodPercent",
   shortDescVi: "df-shortVi",
   descriptionVi: "df-descVi",
   image: "df-image",
@@ -116,6 +128,10 @@ export default function DeviceFormModal({
             powerKw: device.specs ? String(device.specs.powerKw) : "",
             phase: device.specs?.phase ?? "",
             inverterType: device.specs?.inverterType ?? "",
+            capacityKwh: device.batterySpecs ? String(device.batterySpecs.capacityKwh) : "",
+            voltageV: device.batterySpecs ? String(device.batterySpecs.voltageV) : "",
+            batteryType: device.batterySpecs?.batteryType ?? "",
+            dodPercent: device.batterySpecs?.dodPercent != null ? String(device.batterySpecs.dodPercent) : "",
             shortDescVi: device.shortDescVi,
             descriptionVi: device.descriptionVi,
           }
@@ -170,6 +186,7 @@ export default function DeviceFormModal({
     [categories, form.category],
   );
   const isInverter = selectedCategory?.specType === "inverter";
+  const isBattery = selectedCategory?.specType === "battery";
   const categoryMarkup = selectedCategory?.markup;
 
   const setField = (k: keyof FormState) => (e: { target: { value: string } }) => {
@@ -243,8 +260,8 @@ export default function DeviceFormModal({
     e.preventDefault();
     if (submittingRef.current) return;
     const errors: Record<string, string> = {};
-    if (!isInverter && !form.nameVi.trim()) errors.nameVi = "Vui lòng nhập tên thiết bị.";
-    if (isInverter && !form.modelCode.trim()) errors.modelCode = "Vui lòng nhập mã sản phẩm.";
+    if (!isInverter && !isBattery && !form.nameVi.trim()) errors.nameVi = "Vui lòng nhập tên thiết bị.";
+    if ((isInverter || isBattery) && !form.modelCode.trim()) errors.modelCode = "Vui lòng nhập mã sản phẩm.";
     if (!form.category) errors.category = "Vui lòng chọn danh mục.";
     if (!form.brand) errors.brand = "Vui lòng chọn hãng.";
     if (!device && !file) errors.image = "Vui lòng chọn ảnh thiết bị.";
@@ -263,6 +280,16 @@ export default function DeviceFormModal({
       if (!form.phase.trim()) errors.phase = "Vui lòng nhập số pha.";
       if (!form.inverterType.trim()) errors.inverterType = "Vui lòng nhập loại biến tần.";
     }
+    if (isBattery) {
+      const num = (s: string) => Number(s.trim().replace(",", "."));
+      const cap = num(form.capacityKwh);
+      if (!form.capacityKwh.trim() || !Number.isFinite(cap) || cap < 0.01 || cap > 999999.99) errors.capacityKwh = "Dung lượng phải từ 0.01 đến 999.999,99 kWh.";
+      const volt = num(form.voltageV);
+      if (!form.voltageV.trim() || !Number.isFinite(volt) || volt < 0.1 || volt > 9999999.9) errors.voltageV = "Điện áp phải từ 0.1 đến 9.999.999,9 V.";
+      if (!form.batteryType.trim()) errors.batteryType = "Vui lòng nhập loại pin.";
+      const dod = num(form.dodPercent);
+      if (form.dodPercent.trim() && (!Number.isFinite(dod) || dod <= 0 || dod > 100)) errors.dodPercent = "DoD phải lớn hơn 0 và tối đa 100%.";
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -278,6 +305,13 @@ export default function DeviceFormModal({
       fd.append("powerKw", form.powerKw.trim().replace(",", "."));
       fd.append("phase", form.phase.trim());
       fd.append("inverterType", form.inverterType.trim());
+    }
+    if (isBattery) {
+      fd.append("modelCode", form.modelCode.trim());
+      fd.append("capacityKwh", form.capacityKwh.trim().replace(",", "."));
+      fd.append("voltageV", form.voltageV.trim().replace(",", "."));
+      fd.append("batteryType", form.batteryType.trim());
+      fd.append("dodPercent", form.dodPercent.trim().replace(",", "."));
     }
     fd.append("shortDescVi", form.shortDescVi.trim());
     fd.append("descriptionVi", form.descriptionVi.trim());
@@ -339,15 +373,17 @@ export default function DeviceFormModal({
             Chỉ cần nhập tiếng Việt — hệ thống tự dịch sang tiếng Anh khi lưu.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {isInverter ? (
+            {isInverter || isBattery ? (
               <div className="sm:col-span-2">
                 <label htmlFor="df-modelCode" className={labelCls}>Mã sản phẩm <span className="text-red-500">*</span></label>
-                <input id="df-modelCode" className={inputCls} value={form.modelCode} onChange={setField("modelCode")} placeholder="VD: SUN-5K-G05P1-EU-AM2" aria-invalid={invalid("modelCode")} aria-describedby={describedBy("modelCode")} />
+                <input id="df-modelCode" className={inputCls} value={form.modelCode} onChange={setField("modelCode")} placeholder={isBattery ? "VD: ET10" : "VD: SUN-5K-G05P1-EU-AM2"} aria-invalid={invalid("modelCode")} aria-describedby={describedBy("modelCode")} />
                 <FieldError id="df-modelCode" message={fieldErrors.modelCode} />
                 <p className="mt-1.5 pl-0.5 text-[12px] text-stone-500">
                   Tên hiển thị (tự ghép):{" "}
                   <span className="font-semibold text-stone-700">
-                    {composeInverterName(form.inverterType, brands.find((b) => b._id === form.brand)?.name ?? "", form.powerKw, form.modelCode)}
+                    {isBattery
+                      ? composeBatteryName(brands.find((b) => b._id === form.brand)?.name ?? "", form.capacityKwh, form.modelCode)
+                      : composeInverterName(form.inverterType, brands.find((b) => b._id === form.brand)?.name ?? "", form.powerKw, form.modelCode)}
                   </span>
                 </p>
               </div>
@@ -510,12 +546,44 @@ export default function DeviceFormModal({
                     <datalist id="df-type-options">
                       <option value="Hòa lưới" />
                       <option value="Hybrid" />
+                      <option value="Hybrid tích hợp pin" />
                       <option value="Off-grid" />
                     </datalist>
                     <FieldError id="df-inverterType" message={fieldErrors.inverterType} />
                   </div>
                 </div>
               </>
+            )}
+
+            {isBattery && (
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-green-50/50 border border-green-200/70">
+                {(
+                  [
+                    ["capacityKwh", "Dung lượng (kWh)", "VD: 10.24", true, "decimal"],
+                    ["voltageV", "Điện áp (V)", "VD: 204.8", true, "decimal"],
+                    ["batteryType", "Loại pin", "VD: LFP", true, "text"],
+                    ["dodPercent", "DoD (%)", "VD: 95", false, "decimal"],
+                  ] as const
+                ).map(([key, label, placeholder, required, mode]) => (
+                  <div key={key}>
+                    <label htmlFor={"df-" + key} className={labelCls}>
+                      {label} {required && <span className="text-red-500">*</span>}
+                    </label>
+                    <input
+                      id={"df-" + key}
+                      className={inputCls}
+                      type="text"
+                      inputMode={mode}
+                      placeholder={placeholder}
+                      value={form[key]}
+                      onChange={setField(key)}
+                      aria-invalid={invalid(key)}
+                      aria-describedby={describedBy(key)}
+                    />
+                    <FieldError id={"df-" + key} message={fieldErrors[key]} />
+                  </div>
+                ))}
+              </div>
             )}
 
             <div>

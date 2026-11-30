@@ -194,7 +194,8 @@ function ProductsContent() {
         query.brand !== "" ||
         query.type !== "" ||
         query.phase !== "" ||
-        query.power !== "";
+        query.power !== "" ||
+        query.capacity !== "";
     const items = data?.items ?? [];
 
     return (
@@ -304,6 +305,8 @@ function ProductsContent() {
                             onPhaseChange={(phase) => update({ phase })}
                             power={query.power}
                             onPowerChange={(power) => update({ power })}
+                            capacity={query.capacity}
+                            onCapacityChange={(capacity) => update({ capacity })}
                             sort={query.sort}
                             onSortChange={(sort) => update({ sort })}
                             hasActiveFilters={filtered || query.sort !== DEFAULT_QUERY.sort}

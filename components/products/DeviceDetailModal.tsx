@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Device, formatPrice } from "@/lib/devices";
 import {
+  formatBatterySpecs,
   formatInverterSpecs,
   getDeviceCategoryName,
   getDeviceDescription,
@@ -107,6 +108,24 @@ export default function DeviceDetailModal({
                 {device.specs.inverterType && (
                   <span className="inline-flex items-center px-3 py-1 rounded-full bg-green-50 text-green-800 text-[12px] font-semibold">
                     {device.specs.inverterType}
+                  </span>
+                )}
+              </div>
+            )}
+            {device.batterySpecs && (
+              <div className="flex flex-wrap gap-2 mb-4" aria-label={formatBatterySpecs(device.batterySpecs)}>
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[12px] font-semibold">
+                  {lang === "vi" ? "Dung lượng:" : "Capacity:"} {device.batterySpecs.capacityKwh} kWh
+                </span>
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[12px] font-semibold">
+                  {device.batterySpecs.voltageV} V
+                </span>
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-green-50 text-green-800 text-[12px] font-semibold">
+                  {device.batterySpecs.batteryType}
+                </span>
+                {device.batterySpecs.dodPercent !== null && (
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[12px] font-semibold">
+                    DoD {device.batterySpecs.dodPercent}%
                   </span>
                 )}
               </div>
