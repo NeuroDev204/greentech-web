@@ -1,10 +1,19 @@
 import type { Device, DevicePage, FacetBrand, FacetCategory, FacetValue } from "./devices";
 
-export type SortOrder = "newest" | "price_asc" | "price_desc" | "power_asc" | "power_desc" | "name_asc";
-export const SORTS: SortOrder[] = ["newest", "price_asc", "price_desc", "power_asc", "power_desc", "name_asc"];
+export type SortOrder = "newest" | "price_asc" | "price_desc" | "power_asc" | "power_desc" | "capacity_asc" | "capacity_desc" | "name_asc";
+export const SORTS: SortOrder[] = ["newest", "price_asc", "price_desc", "power_asc", "power_desc", "capacity_asc", "capacity_desc", "name_asc"];
 
 export type PowerRange = "" | "0-5" | "5-10" | "10-20" | "20-50" | "50-";
 export const POWER_RANGES: Exclude<PowerRange, "">[] = ["0-5", "5-10", "10-20", "20-50", "50-"];
+
+export type CapacityRange = "" | "0-10" | "10-15" | "15-";
+export const CAPACITY_RANGES: Exclude<CapacityRange, "">[] = ["0-10", "10-15", "15-"];
+
+const CAPACITY_BOUNDS: Record<Exclude<CapacityRange, "">, { min?: number; max?: number }> = {
+  "0-10": { max: 10 },
+  "10-15": { min: 10, max: 15 },
+  "15-": { min: 15 },
+};
 
 const POWER_BOUNDS: Record<Exclude<PowerRange, "">, { min?: number; max?: number }> = {
   "0-5": { max: 5 },
@@ -24,6 +33,8 @@ export interface DeviceQuery {
   type: string;
   phase: string;
   power: PowerRange;
+  /** battery capacity in kWh */
+  capacity: CapacityRange;
   sort: SortOrder;
   page: number;
 }
@@ -35,6 +46,7 @@ export const DEFAULT_QUERY: DeviceQuery = {
   type: "",
   phase: "",
   power: "",
+  capacity: "",
   sort: "newest",
   page: 1,
 };
@@ -56,6 +68,7 @@ export function parseDeviceQuery(sp: URLSearchParams): DeviceQuery {
   const category = sp.get("category") ?? "";
   const brand = sp.get("brand") ?? "";
   const power = sp.get("power") ?? "";
+  const capacity = sp.get("capacity") ?? "";
   return {
     q: (sp.get("q") ?? "").trim().slice(0, MAX_Q),
     category: UUID_RE.test(category) ? category.toLowerCase() : "",
@@ -63,6 +76,7 @@ export function parseDeviceQuery(sp: URLSearchParams): DeviceQuery {
     type: (sp.get("type") ?? "").trim().slice(0, MAX_Q),
     phase: (sp.get("phase") ?? "").trim().slice(0, MAX_Q),
     power: (POWER_RANGES as string[]).includes(power) ? (power as PowerRange) : "",
+    capacity: (CAPACITY_RANGES as string[]).includes(capacity) ? (capacity as CapacityRange) : "",
     sort: (SORTS as string[]).includes(sort) ? (sort as SortOrder) : DEFAULT_QUERY.sort,
     page: /^\d+$/.test(page) && Number(page) >= 1 && Number(page) <= MAX_PAGE ? Number(page) : 1,
   };
@@ -77,6 +91,7 @@ export function toSearchParams(q: DeviceQuery): string {
   if (q.type) p.set("type", q.type);
   if (q.phase) p.set("phase", q.phase);
   if (q.power) p.set("power", q.power);
+  if (q.capacity) p.set("capacity", q.capacity);
   if (q.sort !== DEFAULT_QUERY.sort) p.set("sort", q.sort);
   if (q.page > 1) p.set("page", String(q.page));
   return p.toString();
@@ -94,6 +109,11 @@ export function apiListPath(q: DeviceQuery, pageSize: number, lang: "vi" | "en",
     const bounds = POWER_BOUNDS[q.power];
     if (bounds.min !== undefined) p.set("powerMin", String(bounds.min));
     if (bounds.max !== undefined) p.set("powerMax", String(bounds.max));
+  }
+  if (q.capacity) {
+    const bounds = CAPACITY_BOUNDS[q.capacity];
+    if (bounds.min !== undefined) p.set("capacityMin", String(bounds.min));
+    if (bounds.max !== undefined) p.set("capacityMax", String(bounds.max));
   }
   p.set("sort", q.sort);
   p.set("page", String(q.page));
@@ -159,6 +179,7 @@ export function normalizeDevicePage(data: unknown, q: DeviceQuery, pageSize: num
     }
   }
   const bounds = q.power ? POWER_BOUNDS[q.power] : undefined;
+  const capBounds = q.capacity ? CAPACITY_BOUNDS[q.capacity] : undefined;
   const filtered = matching.filter((d) => {
     if (q.category && d.category?._id !== q.category) return false;
     if (q.brand && d.brand?._id !== q.brand) return false;
@@ -170,6 +191,12 @@ export function normalizeDevicePage(data: unknown, q: DeviceQuery, pageSize: num
       if (bounds.min !== undefined && pw < bounds.min) return false;
       if (bounds.max !== undefined && pw > bounds.max) return false;
     }
+    if (capBounds) {
+      const cap = d.batterySpecs?.capacityKwh;
+      if (cap === undefined) return false;
+      if (capBounds.min !== undefined && cap < capBounds.min) return false;
+      if (capBounds.max !== undefined && cap > capBounds.max) return false;
+    }
     return true;
   });
   const priceCmp = (a: Device, b: Device, dir: 1 | -1) => (a.price > 0 && b.price > 0 ? (a.price - b.price) * dir : Number(a.price <= 0) - Number(b.price <= 0));
@@ -178,6 +205,12 @@ export function normalizeDevicePage(data: unknown, q: DeviceQuery, pageSize: num
     const pb = b.specs?.powerKw;
     if (pa !== undefined && pb !== undefined) return (pa - pb) * dir;
     return Number(pa === undefined) - Number(pb === undefined);
+  };
+  const capacityCmp = (a: Device, b: Device, dir: 1 | -1) => {
+    const ca = a.batterySpecs?.capacityKwh;
+    const cb = b.batterySpecs?.capacityKwh;
+    if (ca !== undefined && cb !== undefined) return (ca - cb) * dir;
+    return Number(ca === undefined) - Number(cb === undefined);
   };
   const sorted = [...filtered].sort((a, b) => {
     switch (q.sort) {
@@ -189,6 +222,10 @@ export function normalizeDevicePage(data: unknown, q: DeviceQuery, pageSize: num
         return powerCmp(a, b, 1);
       case "power_desc":
         return powerCmp(a, b, -1);
+      case "capacity_asc":
+        return capacityCmp(a, b, 1);
+      case "capacity_desc":
+        return capacityCmp(a, b, -1);
       case "name_asc":
         return fold(a.nameVi).localeCompare(fold(b.nameVi));
       default:

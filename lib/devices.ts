@@ -22,6 +22,13 @@ export interface Brand extends BrandRef {
   deviceCount: number;
 }
 
+export interface BatterySpecs {
+  capacityKwh: number;
+  voltageV: number;
+  batteryType: string;
+  dodPercent: number | null;
+}
+
 export interface InverterSpecs {
   powerKw: number;
   phase: string;
@@ -52,6 +59,7 @@ export interface DeviceFacets {
   brands?: FacetBrand[];
   types?: FacetValue[];
   phases?: FacetValue[];
+  batteryTypes?: FacetValue[];
 }
 
 export interface DevicePage {
@@ -79,37 +87,10 @@ export interface Device {
   category: DeviceCategory | null;
   brand?: BrandRef | null;
   specs?: InverterSpecs | null;
+  batterySpecs?: BatterySpecs | null;
   /** "Mã" of a composed inverter name; empty for other devices. */
   modelCode?: string;
   createdAt: string;
-}
-
-export interface ImportRowError {
-  line: number;
-  column: string;
-  message: string;
-}
-
-export interface ImportPriceChange {
-  line: number;
-  brand: string;
-  name: string;
-  oldCostPrice: number | null;
-  newCostPrice: number;
-  oldSalePrice: number | null;
-  newSalePrice: number;
-}
-
-export interface ImportReport {
-  totalRows: number;
-  created: number;
-  updated: number;
-  unchanged: number;
-  missing: number;
-  inTrash: number;
-  errors: ImportRowError[];
-  priceChanges: ImportPriceChange[];
-  createdIds?: string[];
 }
 
 export function formatVnd(amount: number): string {

@@ -16,6 +16,8 @@ export type ListParams = {
   phase: string;
   powerMin: number | null;
   powerMax: number | null;
+  capacityMin: number | null;
+  capacityMax: number | null;
   sort: string;
   lang: "vi" | "en";
   page: number;
@@ -31,6 +33,9 @@ const orderBy: Record<string, Record<string, string>> = {
   // devices without inverter specs (NULL power_kw) always last
   power_asc: { "": "(s.power_kw IS NULL), s.power_kw ASC, d.id" },
   power_desc: { "": "(s.power_kw IS NULL), s.power_kw DESC, d.id" },
+  // devices without battery specs (NULL capacity) always last
+  capacity_asc: { "": "(bs.capacity_kwh IS NULL), bs.capacity_kwh ASC, d.id" },
+  capacity_desc: { "": "(bs.capacity_kwh IS NULL), bs.capacity_kwh DESC, d.id" },
   name_asc: {
     vi: "lower(f_unaccent(d.name_vi)), d.name_vi, d.id",
     en: "lower(f_unaccent(COALESCE(NULLIF(d.name_en, ''), d.name_vi))), COALESCE(NULLIF(d.name_en, ''), d.name_vi), d.id",
@@ -61,6 +66,8 @@ export function parseListParams(params: URLSearchParams, defaultSize: number): L
     phase: (params.get("phase") ?? "").trim(),
     powerMin: null,
     powerMax: null,
+    capacityMin: null,
+    capacityMax: null,
     sort: "newest",
     lang: "vi",
     page: 1,
@@ -99,6 +106,19 @@ export function parseListParams(params: URLSearchParams, defaultSize: number): L
   if (p.powerMin !== null && p.powerMax !== null && p.powerMin > p.powerMax) {
     fe.powerMin = "Công suất tối thiểu không được lớn hơn công suất tối đa.";
   }
+  const cmin = (params.get("capacityMin") ?? "").trim();
+  if (cmin !== "") {
+    p.capacityMin = parsePower(cmin);
+    if (p.capacityMin === null) fe.capacityMin = "Dung lượng tối thiểu phải là số không âm.";
+  }
+  const cmax = (params.get("capacityMax") ?? "").trim();
+  if (cmax !== "") {
+    p.capacityMax = parsePower(cmax);
+    if (p.capacityMax === null) fe.capacityMax = "Dung lượng tối đa phải là số không âm.";
+  }
+  if (p.capacityMin !== null && p.capacityMax !== null && p.capacityMin > p.capacityMax) {
+    fe.capacityMin = "Dung lượng tối thiểu không được lớn hơn dung lượng tối đa.";
+  }
   const sort = params.get("sort") ?? "";
   if (sort !== "") {
     if (!Object.hasOwn(orderBy, sort)) fe.sort = "Kiểu sắp xếp không hợp lệ.";
@@ -133,6 +153,7 @@ export type Facets = {
   brands: { _id: string; name: string; count: number }[];
   types: { value: string; count: number }[];
   phases: { value: string; count: number }[];
+  batteryTypes: { value: string; count: number }[];
 };
 
 export type DevicePage = {
@@ -159,7 +180,9 @@ async function run(sql: string, params: unknown[]) {
 async function listFacets(where: string, args: unknown[]): Promise<Facets> {
   const specJoin = `FROM devices d JOIN device_categories c ON c.id = d.category_id LEFT JOIN brands b ON b.id = d.brand_id
 		JOIN inverter_specs s ON s.device_id = d.id`;
-  const [cats, brands, types, phases] = await Promise.all([
+  const batSpecJoin = `FROM devices d JOIN device_categories c ON c.id = d.category_id LEFT JOIN brands b ON b.id = d.brand_id
+		JOIN battery_specs bs ON bs.device_id = d.id`;
+  const [cats, brands, types, phases, batteryTypes] = await Promise.all([
     run(`SELECT c.id::text, c.name_vi, c.name_en, count(*)
 		FROM devices d JOIN device_categories c ON c.id = d.category_id LEFT JOIN brands b ON b.id = d.brand_id
 		WHERE ${where} GROUP BY c.id ORDER BY c.created_at, c.id`, args),
@@ -172,12 +195,16 @@ async function listFacets(where: string, args: unknown[]): Promise<Facets> {
     run(`SELECT s.phase, count(*)
 		${specJoin}
 		WHERE ${where} AND s.phase <> '' GROUP BY s.phase ORDER BY lower(f_unaccent(s.phase)), s.phase`, args),
+    run(`SELECT bs.battery_type, count(*)
+		${batSpecJoin}
+		WHERE ${where} GROUP BY bs.battery_type ORDER BY lower(f_unaccent(bs.battery_type)), bs.battery_type`, args),
   ]);
   return {
     categories: cats.map((r) => ({ _id: r.id, nameVi: r.name_vi, nameEn: r.name_en, count: Number(r.count) })),
     brands: brands.map((r) => ({ _id: r.id, name: r.name, count: Number(r.count) })),
     types: types.map((r) => ({ value: r.inverter_type, count: Number(r.count) })),
     phases: phases.map((r) => ({ value: r.phase, count: Number(r.count) })),
+    batteryTypes: batteryTypes.map((r) => ({ value: r.battery_type, count: Number(r.count) })),
   };
 }
 
@@ -202,10 +229,13 @@ export async function listDevices(p: ListParams): Promise<DevicePage> {
   if (p.phase) add("s.phase =", p.phase);
   if (p.powerMin !== null) add("s.power_kw >=", p.powerMin);
   if (p.powerMax !== null) add("s.power_kw <=", p.powerMax);
+  if (p.capacityMin !== null) add("bs.capacity_kwh >=", p.capacityMin);
+  if (p.capacityMax !== null) add("bs.capacity_kwh <=", p.capacityMax);
 
   const totalRows = await run(`SELECT count(*)
 		FROM devices d JOIN device_categories c ON c.id = d.category_id
 		LEFT JOIN brands b ON b.id = d.brand_id LEFT JOIN inverter_specs s ON s.device_id = d.id
+		LEFT JOIN battery_specs bs ON bs.device_id = d.id
 		WHERE ${where}`, args);
   const total = Number(totalRows[0].count);
 
