@@ -1,5 +1,5 @@
 import { requireUser } from "../auth.ts";
-import { activeDevice, deviceNotFound, insertDevice, parseDeviceForm, replaceDevice, setTranslation } from "../devices/write.ts";
+import { activeDevice, deviceNotFound, insertDevice, parseDeviceForm, refreshAutoShortDesc, replaceDevice, setTranslation } from "../devices/write.ts";
 import { discardImage } from "../devices/media.ts";
 import { toJson, type Device } from "../devices/store.ts";
 import { enStatus, translateFields, translationWarnings } from "../devices/translation.ts";
@@ -45,6 +45,7 @@ export const updateDevice = handle(async (req, ctx) => {
   const { d, categoryId, brandId, imageUrl } = await parseDeviceForm(await readForm(req), false);
   const cur = await activeDevice(id);
   if (!cur) throw deviceNotFound();
+  refreshAutoShortDesc(d, cur);
 
   // Re-sending the current image keeps it; anything else must be a fresh upload of ours.
   const newImg = imageUrl === cur.imgSrc ? "" : imageUrl;

@@ -177,6 +177,18 @@ export async function parseDeviceForm(form: FormData, needImage: boolean): Promi
   return { d, categoryId, brandId, imageUrl };
 }
 
+// On edit: a short description equal to the one the OLD specs would auto-generate was never typed by the admin,
+// so it is rebuilt from the NEW specs (otherwise it keeps showing stale specs). Typed text is left alone.
+export function refreshAutoShortDesc(d: DeviceInput, cur: Device): void {
+  if (d.shortDescVi === "" || d.shortDescEn !== "") return;
+  let old = "";
+  if (cur.specs) old = autoShortDesc(cur.specs.inverterType, cur.specs.phase, cur.specs.powerKw)[0];
+  else if (cur.batterySpecs) old = batteryShortDesc(cur.batterySpecs.batteryType, cur.batterySpecs.capacityKwh, cur.batterySpecs.voltageV)[0];
+  if (old === "" || d.shortDescVi !== old) return;
+  if (d.specs) [d.shortDescVi, d.shortDescEn] = autoShortDesc(d.specs.inverterType, d.specs.phase, d.specs.powerKw);
+  else if (d.batterySpecs) [d.shortDescVi, d.shortDescEn] = batteryShortDesc(d.batterySpecs.batteryType, d.batterySpecs.capacityKwh, d.batterySpecs.voltageV);
+}
+
 // A device that is not in the trash, or null.
 export async function activeDevice(id: string): Promise<Device | null> {
   try {
