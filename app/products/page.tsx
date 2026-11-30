@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FileSpreadsheet, Plus, Tags, Trash2 } from "lucide-react";
+import { Plus, Tags, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Brand, Device, DeviceCategory } from "@/lib/devices";
 import { getDeviceCategoryName } from "@/lib/deviceCatalog";
@@ -19,7 +19,6 @@ import ContactModal from "@/components/products/ContactModal";
 import DeviceFormModal from "@/components/products/DeviceFormModal";
 import CategoryManagerModal from "@/components/products/CategoryManagerModal";
 import TrashModal from "@/components/products/TrashModal";
-import ImportModal from "@/components/products/ImportModal";
 import { useAuth } from "@/lib/auth";
 import { adminApi, apiRequest } from "@/lib/api";
 import { useNotify } from "@/components/ui/NotifyProvider";
@@ -65,7 +64,6 @@ function ProductsContent() {
     const [editing, setEditing] = useState<Device | null>(null);
     const [catOpen, setCatOpen] = useState(false);
     const [trashOpen, setTrashOpen] = useState(false);
-    const [importOpen, setImportOpen] = useState(false);
 
     const loadCategories = useCallback(async () => {
         try {
@@ -137,7 +135,6 @@ function ProductsContent() {
             setFormOpen(false);
             setCatOpen(false);
             setTrashOpen(false);
-            setImportOpen(false);
         }
     }, [admin]);
 
@@ -225,14 +222,6 @@ function ProductsContent() {
                                 >
                                     <Plus size={16} />
                                     {lang === "vi" ? "Thêm thiết bị" : "Add device"}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setImportOpen(true)}
-                                    className="inline-flex items-center gap-2 bg-white text-stone-700 hover:text-green-700 text-[13px] font-bold px-5 py-2.5 rounded-full border border-stone-200 shadow-sm cursor-pointer transition-colors"
-                                >
-                                    <FileSpreadsheet size={16} />
-                                    {lang === "vi" ? "Nhập Excel" : "Import Excel"}
                                 </button>
                                 <button
                                     type="button"
@@ -414,11 +403,6 @@ function ProductsContent() {
                         categories={categories}
                         onClose={closeCats}
                         onChanged={refresh}
-                    />
-                    <ImportModal
-                        open={importOpen}
-                        onClose={() => setImportOpen(false)}
-                        onImported={refresh}
                     />
                     <TrashModal open={trashOpen} onClose={() => setTrashOpen(false)} onChanged={refresh} />
                 </>

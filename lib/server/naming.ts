@@ -1,4 +1,4 @@
-// Display names of inverters: "Biến tần {Loại} {Hãng} {Công suất} {Mã}" (vi) and "{Type} Inverter {Brand} {Power} {Code}" (en).
+// Display names of inverters and batteries: "Biến tần {Loại} {Hãng} {Công suất} {Mã}" (vi) and "{Type} Inverter {Brand} {Power} {Code}" (en).
 
 // Leading words removed from a price-list name to find the model code (checked repeatedly, any order).
 const codePrefixes = ["Solar inverter", "Biến tần", "Hòa lưới", "Hoà lưới", "Hybrid", "Offgrid", "Off-grid"];
@@ -8,33 +8,6 @@ const spaceRun = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\
 
 function clean(s: string): string {
   return s.normalize("NFC").split(spaceRun).filter(Boolean).join(" ");
-}
-
-// Removes p from the start of s (case-insensitive) when it is followed by a space or the end.
-function cutWordPrefix(s: string, p: string): string | null {
-  const rs = Array.from(s);
-  const rp = Array.from(p);
-  if (rp.length === 0 || rs.length < rp.length) return null;
-  if (rs.slice(0, rp.length).join("").toLowerCase() !== p.toLowerCase()) return null;
-  if (rs.length > rp.length && rs[rp.length] !== " ") return null;
-  return rs.slice(rp.length).join("").trim();
-}
-
-export function deriveModelCode(brand: string, sourceName: string): string {
-  const src = clean(sourceName);
-  const cands = [...codePrefixes, clean(brand)];
-  let s = src;
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const p of cands) {
-      const rest = cutWordPrefix(s, p.normalize("NFC"));
-      if (rest !== null) {
-        s = rest;
-        changed = true;
-      }
-    }
-  }
-  return s === "" ? src : s;
 }
 
 function typeKey(t: string): string {
@@ -85,4 +58,21 @@ export function compose(inverterType: string, brand: string, powerKw: number, co
     vi: join("Biến tần", typeVi(inverterType), brand, p.replaceAll(".", ",") + "kW", code),
     en: join(typeEn(inverterType) + " Inverter", brand, p + "kW", code),
   };
+}
+
+const enTypeMap: Record<string, string> = { "hòa lưới": "On-grid", "hoà lưới": "On-grid", hybrid: "Hybrid", "off-grid": "Off-grid" };
+const enPhaseMap: Record<string, string> = {
+  "1 pha": "1-phase",
+  "3 pha": "3-phase",
+  "3 pha áp thấp": "3-phase low-voltage",
+  "3 pha áp cao": "3-phase high-voltage",
+};
+
+// The short description filled in when an admin leaves it empty: "{Loại} · {Pha} · {P} kW".
+export function autoShortDesc(inverterType: string, phase: string, powerKw: number): [string, string] {
+  const p = String(powerKw);
+  const vi = `${inverterType} · ${phase} · ${p} kW`;
+  const enType = enTypeMap[inverterType.toLowerCase()] ?? inverterType;
+  const enPhase = enPhaseMap[phase.toLowerCase()] ?? phase;
+  return [vi, `${enType} · ${enPhase} · ${p} kW`];
 }
