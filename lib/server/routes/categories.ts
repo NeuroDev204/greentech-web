@@ -50,7 +50,7 @@ async function readCategoryBody(req: Request): Promise<CategoryInput> {
   let specType: string | null = null;
   if (stRaw !== null) {
     specType = stRaw.trim();
-    if (specType !== "" && specType !== "inverter") fe.add("specType", "Loại thông số không hợp lệ.");
+    if (specType !== "" && specType !== "inverter" && specType !== "battery") fe.add("specType", "Loại thông số không hợp lệ.");
   }
   if (markup !== null && (markup < 0 || markup > MAX_MARKUP_PERCENT || Math.abs(markup * 100 - Math.round(markup * 100)) > 1e-9)) {
     fe.add("markup", "Phần trăm cộng thêm phải từ 0 đến 1000, tối đa 2 chữ số thập phân.");

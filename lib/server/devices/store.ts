@@ -5,6 +5,7 @@ import { salePrice } from "../../pricing.ts";
 export type CategoryRef = { _id: string; nameVi: string; nameEn: string };
 export type BrandRef = { _id: string; name: string };
 export type InverterSpecs = { powerKw: number; phase: string; inverterType: string };
+export type BatterySpecs = { capacityKwh: number; voltageV: number; batteryType: string; dodPercent: number | null };
 
 // The row as read from the database. cost never leaves the server except through toJson(d, true).
 export type Device = {
@@ -24,6 +25,7 @@ export type Device = {
   updatedAt: string;
   brand: BrandRef | null;
   specs: InverterSpecs | null;
+  batterySpecs: BatterySpecs | null;
   modelCode: string;
 };
 
@@ -32,10 +34,12 @@ export const salePriceSql = "ceil(d.cost_price * (100 + COALESCE(c.markup_percen
 
 export const deviceCols = `d.id, d.name_vi, d.name_en, d.cost_price, c.markup_percent, d.short_desc_vi, d.short_desc_en,
 	d.description_vi, d.description_en, d.img_src, d.en_status, c.id::text AS category_id, c.name_vi AS category_name_vi, c.name_en AS category_name_en, d.created_at, d.updated_at,
-	b.id::text AS brand_id, b.name AS brand_name, s.power_kw::float8 AS power_kw, s.phase, s.inverter_type, d.model_code`;
+	b.id::text AS brand_id, b.name AS brand_name, s.power_kw::float8 AS power_kw, s.phase, s.inverter_type,
+	bs.capacity_kwh::float8 AS capacity_kwh, bs.voltage_v::float8 AS voltage_v, bs.battery_type, bs.dod_percent::float8 AS dod_percent, d.model_code`;
 
 export const deviceFrom = ` FROM devices d LEFT JOIN device_categories c ON c.id = d.category_id
-	LEFT JOIN brands b ON b.id = d.brand_id LEFT JOIN inverter_specs s ON s.device_id = d.id`;
+	LEFT JOIN brands b ON b.id = d.brand_id LEFT JOIN inverter_specs s ON s.device_id = d.id
+	LEFT JOIN battery_specs bs ON bs.device_id = d.id`;
 
 export const deviceSelect = "SELECT " + deviceCols + deviceFrom;
 
@@ -59,6 +63,7 @@ export function mapDevice(r: any): Device {
     updatedAt: r.updated_at.toISOString(),
     brand: r.brand_id === null ? null : { _id: r.brand_id, name: r.brand_name },
     specs: r.power_kw === null ? null : { powerKw: Number(r.power_kw), phase: r.phase, inverterType: r.inverter_type },
+    batterySpecs: r.capacity_kwh === null ? null : { capacityKwh: Number(r.capacity_kwh), voltageV: Number(r.voltage_v), batteryType: r.battery_type, dodPercent: r.dod_percent === null ? null : Number(r.dod_percent) },
     modelCode: r.model_code,
   };
 }

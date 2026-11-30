@@ -7,6 +7,8 @@ import { fail, handle, json, parseUUID } from "../http.ts";
 import { verifyUploaded } from "../media.ts";
 
 const viTexts = (d: { nameVi: string; shortDescVi: string; descriptionVi: string }) => [d.nameVi, d.shortDescVi, d.descriptionVi];
+// Composed names (inverter or battery) are already in English; so is an automatically filled short description.
+const composedName = (d: { specs: unknown; batterySpecs: unknown }) => d.specs !== null || d.batterySpecs !== null;
 const enTexts = (d: Device) => [d.nameEn, d.shortDescEn, d.descriptionEn];
 
 // multipart/form-data or application/x-www-form-urlencoded; anything else is a bad request.
@@ -24,9 +26,11 @@ export const createDevice = handle(async (req) => {
   await verifyUploaded(imageUrl, "devices");
   try {
     const vi = viTexts(d);
-    if (d.specs) vi[0] = ""; // composed inverter name: already in English
+    if (composedName(d)) vi[0] = "";
+    if (d.shortDescEn) vi[1] = "";
     const { en, failed } = await translateFields(vi);
-    if (d.specs) en[0] = d.nameEn;
+    if (composedName(d)) en[0] = d.nameEn;
+    if (d.shortDescEn) en[1] = d.shortDescEn;
     const created = await insertDevice(d, en, enStatus(vi, en), imageUrl, categoryId, brandId, user.id);
     return json(201, "Device created successfully", toJson(created, true), translationWarnings(failed));
   } catch (e) {
@@ -50,7 +54,8 @@ export const updateDevice = handle(async (req, ctx) => {
     const vi = viTexts(d);
     const curVi = viTexts(cur);
     const curEn = enTexts(cur);
-    if (d.specs) vi[0] = ""; // composed inverter name: already in English
+    if (composedName(d)) vi[0] = "";
+    if (d.shortDescEn) vi[1] = "";
     const en = vi.map(() => "");
     const idx: number[] = [];
     vi.forEach((v, i) => {
@@ -64,7 +69,8 @@ export const updateDevice = handle(async (req, ctx) => {
       failed = t.failed;
       idx.forEach((i, j) => (en[i] = t.en[j]));
     }
-    if (d.specs) en[0] = d.nameEn;
+    if (composedName(d)) en[0] = d.nameEn;
+    if (d.shortDescEn) en[1] = d.shortDescEn;
 
     const res = await replaceDevice(id, d, en, enStatus(vi, en), newImg, categoryId, brandId);
     if (!res) throw deviceNotFound();
@@ -84,9 +90,9 @@ export const translateDevice = handle(async (req, ctx) => {
   if (!cur) throw deviceNotFound();
   const vi = viTexts(cur);
   const curEn = enTexts(cur);
-  if (cur.specs) vi[0] = ""; // composed inverter name: never re-translated
+  if (composedName(cur)) vi[0] = ""; // composed name: never re-translated
   const { en, failed } = await translateFields(vi);
-  if (cur.specs) en[0] = cur.nameEn;
+  if (composedName(cur)) en[0] = cur.nameEn;
   en.forEach((e, i) => {
     if (vi[i].trim() !== "" && e.trim() === "") en[i] = curEn[i];
   });

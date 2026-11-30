@@ -31,7 +31,7 @@ export function fromPG(err: unknown): unknown {
       return fail("CATEGORY_HAS_DEVICES", "Danh mục còn thiết bị, không thể xoá.");
     case "GT003":
       return fail("VALIDATION_FAILED", VALIDATION_MSG).withFields({
-        category: "Thông số biến tần chỉ dùng cho danh mục biến tần.",
+        category: "Thông số kỹ thuật không khớp với loại danh mục.",
       });
     case "23505":
       switch (e.constraint) {

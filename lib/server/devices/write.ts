@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { withTx, query } from "../db.ts";
 import { FieldErrors, fail, parseUUID } from "../http.ts";
-import { compose } from "../naming.ts";
+import { autoShortDesc, batteryShortDesc, compose, composeBattery } from "../naming.ts";
 import { fromPG } from "../pgerr.ts";
 import { getActiveCategory } from "./categoryStore.ts";
 import { deviceSelect, getDeviceAny, mapDevice, type Device } from "./store.ts";
@@ -21,12 +21,15 @@ export const hooks: { beforeWrite?: () => Promise<void> | void } = {};
 
 export type DeviceInput = {
   nameVi: string;
-  nameEn: string; // only set for composed inverter names
+  nameEn: string; // only set for composed inverter/battery names
   shortDescVi: string;
+  shortDescEn: string; // only set when shortDescVi was filled in automatically
+
   descriptionVi: string;
   cost: number | null;
   modelCode: string;
   specs: { powerKw: number; phase: string; inverterType: string } | null;
+  batterySpecs: { capacityKwh: number; voltageV: number; batteryType: string; dodPercent: number | null } | null;
 };
 
 export type ParsedDevice = { d: DeviceInput; categoryId: string; brandId: string; imageUrl: string };
@@ -56,10 +59,12 @@ export async function parseDeviceForm(form: FormData, needImage: boolean): Promi
     nameVi: val("nameVi").trim(),
     nameEn: "",
     shortDescVi: val("shortDescVi").trim(),
+    shortDescEn: "",
     descriptionVi: val("descriptionVi").trim(),
     cost: null,
     modelCode: "",
     specs: null,
+    batterySpecs: null,
   };
   const fe = new FieldErrors();
   const price = val("costPrice").trim();
@@ -74,17 +79,21 @@ export async function parseDeviceForm(form: FormData, needImage: boolean): Promi
 
   let categoryId = "";
   let isInverter = false;
+  let isBattery = false;
   try {
     categoryId = parseUUID(val("category").trim());
     const cat = await getActiveCategory(categoryId);
     if (!cat) fe.add("category", NO_CATEGORY);
-    else isInverter = cat.specType === "inverter";
+    else {
+      isInverter = cat.specType === "inverter";
+      isBattery = cat.specType === "battery";
+    }
   } catch (e) {
     if ((e as { code?: string }).code !== "INVALID_ID") throw e;
     fe.add("category", NO_CATEGORY);
   }
 
-  if (!isInverter) { // inverter names are composed from brand, type, power and code
+  if (!isInverter && !isBattery) { // inverter and battery names are composed from brand, specs and code
     if (d.nameVi === "") fe.add("nameVi", "Vui lòng nhập tên thiết bị.");
     else if (runes(d.nameVi) > MAX_DEVICE_NAME) fe.add("nameVi", "Tên thiết bị tối đa 200 ký tự.");
   }
@@ -101,11 +110,40 @@ export async function parseDeviceForm(form: FormData, needImage: boolean): Promi
     fe.add("brand", NO_BRAND);
   }
 
-  if (isInverter) {
-    const code = val("modelCode").split(/\s+/).filter(Boolean).join(" ");
+  const code = val("modelCode").split(/\s+/).filter(Boolean).join(" ");
+  if (isInverter || isBattery) {
     if (code === "") fe.add("modelCode", "Vui lòng nhập mã sản phẩm.");
     else if (runes(code) > MAX_MODEL_CODE) fe.add("modelCode", "Mã sản phẩm tối đa 100 ký tự.");
     d.modelCode = code;
+  }
+  // The decimal number in a form field ("10,24" or "10.24"), or NaN.
+  const decimal = (k: string) => {
+    const s = val(k).trim().replaceAll(",", ".");
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+  };
+
+  if (isBattery) {
+    const capacityKwh = decimal("capacityKwh");
+    if (!(capacityKwh >= 0.01 && capacityKwh <= 999_999.99)) fe.add("capacityKwh", "Dung lượng phải từ 0.01 đến 999.999,99 kWh.");
+    const voltageV = decimal("voltageV");
+    if (!(voltageV >= 0.1 && voltageV <= 9_999_999.9)) fe.add("voltageV", "Điện áp phải từ 0.1 đến 9.999.999,9 V.");
+    const batteryType = val("batteryType").trim();
+    if (batteryType === "") fe.add("batteryType", "Vui lòng nhập loại pin.");
+    let dodPercent: number | null = null;
+    if (val("dodPercent").trim() !== "") {
+      dodPercent = decimal("dodPercent");
+      if (!(dodPercent > 0 && dodPercent <= 100)) fe.add("dodPercent", "DoD phải lớn hơn 0 và tối đa 100%.");
+    }
+    if (capacityKwh >= 0.01 && voltageV >= 0.1 && batteryType !== "" && code !== "") {
+      d.batterySpecs = { capacityKwh, voltageV, batteryType, dodPercent };
+      const names = composeBattery(capacityKwh, brand, code);
+      d.nameVi = names.vi;
+      d.nameEn = names.en;
+      if (d.shortDescVi === "") [d.shortDescVi, d.shortDescEn] = batteryShortDesc(batteryType, capacityKwh, voltageV);
+    }
+  }
+
+  if (isInverter) {
     let powerKw = 0;
     const powerStr = val("powerKw").trim();
     if (powerStr === "") {
@@ -128,6 +166,7 @@ export async function parseDeviceForm(form: FormData, needImage: boolean): Promi
       const names = compose(inverterType, brand, powerKw, code);
       d.nameVi = names.vi;
       d.nameEn = names.en;
+      if (d.shortDescVi === "") [d.shortDescVi, d.shortDescEn] = autoShortDesc(inverterType, phase, powerKw);
     }
   }
 
@@ -162,7 +201,7 @@ async function inTx<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   return withTx(fn);
 }
 
-// Inserts the device (and optional inverter_specs) in one transaction and returns it.
+// Inserts the device (and optional inverter_specs / battery_specs) in one transaction and returns it.
 export async function insertDevice(
   d: DeviceInput, en: string[], enStatus: string, imgSrc: string, categoryId: string, brandId: string, createdBy: string,
 ): Promise<Device> {
@@ -184,6 +223,11 @@ export async function insertDevice(
         id, d.specs.powerKw, d.specs.phase, d.specs.inverterType,
       ]);
     }
+    if (d.batterySpecs) {
+      await c.query("INSERT INTO battery_specs (device_id, capacity_kwh, voltage_v, battery_type, dod_percent) VALUES ($1,$2,$3,$4,$5)", [
+        id, d.batterySpecs.capacityKwh, d.batterySpecs.voltageV, d.batterySpecs.batteryType, d.batterySpecs.dodPercent,
+      ]);
+    }
     return id;
   }).catch((e) => {
     throw fromPG(e);
@@ -198,8 +242,9 @@ export async function replaceDevice(
   id: string, d: DeviceInput, en: string[], enStatus: string, imgSrc: string, categoryId: string, brandId: string,
 ): Promise<{ device: Device; oldImg: string } | null> {
   const oldImg = await inTx(async (c) => {
-    // Leaving the inverter category: drop the specs BEFORE changing category_id so the GT003 trigger allows it.
+    // Leaving a spec'd category: drop the specs BEFORE changing category_id so the GT003 triggers allow it.
     if (!d.specs) await c.query("DELETE FROM inverter_specs WHERE device_id = $1", [id]);
+    if (!d.batterySpecs) await c.query("DELETE FROM battery_specs WHERE device_id = $1", [id]);
     let old: string;
     try {
       const r = await c.query(
@@ -220,6 +265,14 @@ export async function replaceDevice(
 		ON CONFLICT (device_id) DO UPDATE
 		SET power_kw = EXCLUDED.power_kw, phase = EXCLUDED.phase, inverter_type = EXCLUDED.inverter_type`,
         [id, d.specs.powerKw, d.specs.phase, d.specs.inverterType],
+      );
+    }
+    if (d.batterySpecs) {
+      await c.query(
+        `INSERT INTO battery_specs (device_id, capacity_kwh, voltage_v, battery_type, dod_percent) VALUES ($1,$2,$3,$4,$5)
+		ON CONFLICT (device_id) DO UPDATE
+		SET capacity_kwh = EXCLUDED.capacity_kwh, voltage_v = EXCLUDED.voltage_v, battery_type = EXCLUDED.battery_type, dod_percent = EXCLUDED.dod_percent`,
+        [id, d.batterySpecs.capacityKwh, d.batterySpecs.voltageV, d.batterySpecs.batteryType, d.batterySpecs.dodPercent],
       );
     }
     return old;
