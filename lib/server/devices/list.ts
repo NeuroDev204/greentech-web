@@ -1,7 +1,7 @@
 import { query } from "../db.ts";
 import { fail, parseUUID } from "../http.ts";
 import { fromPG } from "../pgerr.ts";
-import { deviceSelect, mapDevice, type Device } from "./store.ts";
+import { deviceSelect, mapDevice, salePriceSql, type Device } from "./store.ts";
 
 const MAX_QUERY_RUNES = 100;
 const MAX_PAGE_SIZE = 100;
@@ -25,9 +25,9 @@ export type ListParams = {
 // A whitelist: the chosen fragment is concatenated into SQL, user input never is.
 const orderBy: Record<string, Record<string, string>> = {
   newest: { "": "d.created_at DESC, d.id" },
-  // sale price = cost + category markup; devices without a price ("Liên hệ báo giá") always last
-  price_asc: { "": "(d.cost_price IS NULL), d.cost_price + c.markup ASC, d.id" },
-  price_desc: { "": "(d.cost_price IS NULL), d.cost_price + c.markup DESC, d.id" },
+  // sale price = salePriceSql (cost + category percent, rounded up); devices without a price ("Liên hệ báo giá") always last
+  price_asc: { "": `(d.cost_price IS NULL), ${salePriceSql} ASC, d.id` },
+  price_desc: { "": `(d.cost_price IS NULL), ${salePriceSql} DESC, d.id` },
   // devices without inverter specs (NULL power_kw) always last
   power_asc: { "": "(s.power_kw IS NULL), s.power_kw ASC, d.id" },
   power_desc: { "": "(s.power_kw IS NULL), s.power_kw DESC, d.id" },

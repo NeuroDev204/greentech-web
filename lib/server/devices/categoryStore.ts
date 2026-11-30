@@ -13,9 +13,9 @@ export type Category = {
   createdAt: string;
 };
 export type TrashCategory = Category & { deletedAt: string; trashedDeviceCount: number };
-export type CategoryRow = Category & { markupAmount: number; deletedAt: string | null; allCount: number };
+export type CategoryRow = Category & { markupPercent: number; deletedAt: string | null; allCount: number };
 
-const CAT_SELECT = `SELECT c.id, c.name_vi, c.name_en, c.en_status, COALESCE(c.spec_type, '') AS spec_type, c.markup, c.created_at, c.deleted_at,
+const CAT_SELECT = `SELECT c.id, c.name_vi, c.name_en, c.en_status, COALESCE(c.spec_type, '') AS spec_type, c.markup_percent, c.created_at, c.deleted_at,
 	(SELECT count(*) FROM devices d WHERE d.category_id = c.id AND d.deleted_at IS NULL) AS live_count,
 	(SELECT count(*) FROM devices d WHERE d.category_id = c.id) AS all_count
 	FROM device_categories c`;
@@ -29,17 +29,17 @@ function toRow(r: any): CategoryRow {
     specType: r.spec_type,
     deviceCount: Number(r.live_count),
     createdAt: r.created_at.toISOString(),
-    markupAmount: Number(r.markup),
+    markupPercent: Number(r.markup_percent),
     deletedAt: r.deleted_at ? r.deleted_at.toISOString() : null,
     allCount: Number(r.all_count),
   };
 }
 
-// The public JSON shape: markup never leaves the server unless the viewer is an admin.
+// The public JSON shape: markup (a percent) never leaves the server unless the viewer is an admin.
 export function publicCategory(c: CategoryRow, admin: boolean): Category {
-  const { markupAmount, deletedAt, allCount, ...rest } = c;
+  const { markupPercent, deletedAt, allCount, ...rest } = c;
   const out: Category = { ...rest };
-  if (admin) out.markup = markupAmount;
+  if (admin) out.markup = markupPercent;
   return out;
 }
 
@@ -81,13 +81,13 @@ export async function listTrashCategories(): Promise<CategoryRow[]> {
 }
 
 export async function createCategory(
-  nameVi: string, nameEn: string, enStatus: string, specType: string, markup: number,
+  nameVi: string, nameEn: string, enStatus: string, specType: string, markupPercent: number,
 ): Promise<CategoryRow | null> {
   let id: string;
   try {
     const r = await run(
-      "INSERT INTO device_categories (name_vi, name_en, en_status, spec_type, markup) VALUES ($1,$2,$3,NULLIF($4,''),$5) RETURNING id",
-      [nameVi, nameEn, enStatus, specType, markup],
+      "INSERT INTO device_categories (name_vi, name_en, en_status, spec_type, markup_percent) VALUES ($1,$2,$3,NULLIF($4,''),$5) RETURNING id",
+      [nameVi, nameEn, enStatus, specType, markupPercent],
     );
     id = r.rows[0].id;
   } catch (e) {
@@ -98,13 +98,13 @@ export async function createCategory(
 
 // Null when the id is absent or trashed.
 export async function updateCategory(
-  id: string, nameVi: string, nameEn: string, enStatus: string, specType: string, markup: number,
+  id: string, nameVi: string, nameEn: string, enStatus: string, specType: string, markupPercent: number,
 ): Promise<CategoryRow | null> {
   let rows: number;
   try {
     const r = await run(
-      "UPDATE device_categories SET name_vi=$2, name_en=$3, en_status=$4, spec_type=NULLIF($5,''), markup=$6, updated_at=now() WHERE id=$1 AND deleted_at IS NULL",
-      [id, nameVi, nameEn, enStatus, specType, markup],
+      "UPDATE device_categories SET name_vi=$2, name_en=$3, en_status=$4, spec_type=NULLIF($5,''), markup_percent=$6, updated_at=now() WHERE id=$1 AND deleted_at IS NULL",
+      [id, nameVi, nameEn, enStatus, specType, markupPercent],
     );
     rows = r.rowCount ?? 0;
   } catch (e) {

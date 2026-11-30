@@ -1,5 +1,6 @@
 import { query } from "../db.ts";
 import { fromPG } from "../pgerr.ts";
+import { salePrice } from "../../pricing.ts";
 
 export type CategoryRef = { _id: string; nameVi: string; nameEn: string };
 export type BrandRef = { _id: string; name: string };
@@ -10,7 +11,7 @@ export type Device = {
   _id: string;
   nameVi: string;
   nameEn: string;
-  price: number; // sale price (cost + category markup); 0 means "Liên hệ báo giá"
+  price: number; // sale price (cost + category percent, rounded up to 10,000); 0 means "Liên hệ báo giá"
   cost: number | null;
   shortDescVi: string;
   shortDescEn: string;
@@ -26,7 +27,10 @@ export type Device = {
   modelCode: string;
 };
 
-export const deviceCols = `d.id, d.name_vi, d.name_en, d.cost_price, c.markup, d.short_desc_vi, d.short_desc_en,
+// SQL twin of salePrice() in lib/pricing.ts (price sorts); keep identical. Needs aliases d and c.
+export const salePriceSql = "ceil(d.cost_price * (100 + COALESCE(c.markup_percent, 0)) / 1000000) * 10000";
+
+export const deviceCols = `d.id, d.name_vi, d.name_en, d.cost_price, c.markup_percent, d.short_desc_vi, d.short_desc_en,
 	d.description_vi, d.description_en, d.img_src, d.en_status, c.id::text AS category_id, c.name_vi AS category_name_vi, c.name_en AS category_name_en, d.created_at, d.updated_at,
 	b.id::text AS brand_id, b.name AS brand_name, s.power_kw::float8 AS power_kw, s.phase, s.inverter_type, d.model_code`;
 
@@ -42,7 +46,7 @@ export function mapDevice(r: any): Device {
     _id: r.id,
     nameVi: r.name_vi,
     nameEn: r.name_en,
-    price: cost === null ? 0 : cost + (r.markup === null ? 0 : Number(r.markup)),
+    price: cost === null ? 0 : salePrice(cost, r.markup_percent === null ? 0 : Number(r.markup_percent)),
     cost,
     shortDescVi: r.short_desc_vi,
     shortDescEn: r.short_desc_en,

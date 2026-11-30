@@ -1,4 +1,4 @@
--- 0003: brands, inverter specs, cost price + per-category markup. Re-runnable.
+-- 0003: brands, inverter specs, cost price. Re-runnable. (Category markup lives in 0006.)
 
 CREATE TABLE IF NOT EXISTS brands (
     id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -9,9 +9,8 @@ CREATE TABLE IF NOT EXISTS brands (
 -- "Solis" and "SOLIS" are the same brand.
 CREATE UNIQUE INDEX IF NOT EXISTS brands_name_uidx ON brands (lower(f_unaccent(name)));
 
--- Which spec table a category's devices use, and what is added to the cost price to get the sale price.
+-- Which spec table a category's devices use.
 ALTER TABLE device_categories ADD COLUMN IF NOT EXISTS spec_type text CHECK (spec_type IN ('inverter'));
-ALTER TABLE device_categories ADD COLUMN IF NOT EXISTS markup bigint NOT NULL DEFAULT 0 CHECK (markup >= 0);
 
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS brand_id uuid REFERENCES brands(id) ON DELETE RESTRICT;
 -- Purchase price; NULL = no price yet ("Liên hệ báo giá"). The sale price is computed, never stored.

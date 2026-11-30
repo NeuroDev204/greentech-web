@@ -10,7 +10,7 @@ import { FieldErrors, fail, handle, json, parseUUID } from "../http.ts";
 
 const MAX_JSON_BODY = 16 << 10;
 const MAX_CATEGORY_NAME = 100;
-const MAX_PRICE = 1_000_000_000_000;
+const MAX_MARKUP_PERCENT = 1000;
 
 type CategoryInput = { nameVi: string; specType: string | null; markup: number | null };
 
@@ -36,7 +36,7 @@ async function readCategoryBody(req: Request): Promise<CategoryInput> {
   const opt = (k: string, type: "string" | "number"): any => {
     const x = b[k];
     if (x === undefined || x === null) return null;
-    if (typeof x !== type || (type === "number" && !Number.isInteger(x))) throw badJSON();
+    if (typeof x !== type || (type === "number" && !Number.isFinite(x))) throw badJSON();
     return x;
   };
   const nameRaw: string | null = opt("nameVi", "string");
@@ -52,8 +52,8 @@ async function readCategoryBody(req: Request): Promise<CategoryInput> {
     specType = stRaw.trim();
     if (specType !== "" && specType !== "inverter") fe.add("specType", "Loại thông số không hợp lệ.");
   }
-  if (markup !== null && (markup < 0 || markup > MAX_PRICE)) {
-    fe.add("markup", "Khoản cộng phải là số nguyên từ 0 đến 1.000.000.000.000.");
+  if (markup !== null && (markup < 0 || markup > MAX_MARKUP_PERCENT || Math.abs(markup * 100 - Math.round(markup * 100)) > 1e-9)) {
+    fe.add("markup", "Phần trăm cộng thêm phải từ 0 đến 1000, tối đa 2 chữ số thập phân.");
   }
   const err = fe.err();
   if (err) throw err;
@@ -72,7 +72,7 @@ export const create = handle(async (req) => {
   await requireUser(req);
   const in_ = await readCategoryBody(req);
   const { en, failed } = await translateFields([in_.nameVi]);
-  const c = await createCategory(in_.nameVi, en[0], enStatus([in_.nameVi], en), in_.specType ?? "", in_.markup ?? 0);
+  const c = await createCategory(in_.nameVi, en[0], enStatus([in_.nameVi], en), in_.specType ?? "", in_.markup ?? 20);
   if (!c) throw categoryNotFound();
   return json(201, "Category created successfully", adminCat(c), translationWarnings(failed));
 });
@@ -90,7 +90,7 @@ export const update = handle(async (req, ctx) => {
     failed = t.failed;
     status = enStatus([in_.nameVi], t.en);
   }
-  const c = await updateCategory(id, in_.nameVi, en, status, in_.specType ?? cur.specType, in_.markup ?? cur.markupAmount);
+  const c = await updateCategory(id, in_.nameVi, en, status, in_.specType ?? cur.specType, in_.markup ?? cur.markupPercent);
   if (!c) throw categoryNotFound();
   return json(200, "Category updated successfully", adminCat(c), translationWarnings(failed));
 });
@@ -102,7 +102,7 @@ export const translate = handle(async (req, ctx) => {
   const cur = await getActiveCategory(id);
   if (!cur) throw categoryNotFound();
   const { en, failed } = await translateFields([cur.nameVi]);
-  const c = await updateCategory(id, cur.nameVi, en[0], enStatus([cur.nameVi], en), cur.specType, cur.markupAmount);
+  const c = await updateCategory(id, cur.nameVi, en[0], enStatus([cur.nameVi], en), cur.specType, cur.markupPercent);
   if (!c) throw categoryNotFound();
   return json(200, "Category translated", adminCat(c), translationWarnings(failed));
 });

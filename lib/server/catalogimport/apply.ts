@@ -1,10 +1,9 @@
 // Applies validated inverter rows inside the caller's transaction (port of internal/catalogimport/apply.go).
 import type pg from "pg";
+import { salePrice } from "../../pricing.ts";
 import { compose, deriveModelCode } from "../naming.ts";
 import { colName, normalizeBrandKey } from "./parse.ts";
 import type { Row, RowError } from "./parse.ts";
-
-const DEFAULT_INVERTER_MARKUP = 4000000;
 
 export type PriceChange = {
   line: number;
@@ -54,7 +53,7 @@ export async function apply(db: Db, rows: Row[], userId: string): Promise<Report
     // Match on the price-list name; rows imported before names were composed only have it in name_vi.
     const found = await db.query(
       `SELECT d.id, d.cost_price, d.short_desc_vi, d.short_desc_en, d.name_vi, d.name_en, d.model_code, d.source_name, d.deleted_at,
-              c.spec_type, c.markup,
+              c.spec_type, c.markup_percent,
               s.power_kw::float8 AS power_kw, s.phase, s.inverter_type
        FROM devices d
        JOIN device_categories c ON c.id = d.category_id
@@ -106,7 +105,7 @@ export async function apply(db: Db, rows: Row[], userId: string): Promise<Report
     const oldPower = num(d.power_kw);
     const oldPhase: string | null = d.phase;
     const oldType: string | null = d.inverter_type;
-    const catMarkup = Number(d.markup);
+    const catPercent = Number(d.markup_percent);
 
     // The file's "Mã" wins; otherwise keep the stored code (possibly fixed by an admin), deriving one if none yet.
     let code = oldCode;
@@ -171,8 +170,8 @@ export async function apply(db: Db, rows: Row[], userId: string): Promise<Report
         name: row.name,
         oldCostPrice: oldCost,
         newCostPrice: row.costPrice,
-        oldSalePrice: oldCost === null ? null : oldCost + catMarkup,
-        newSalePrice: row.costPrice + catMarkup,
+        oldSalePrice: oldCost === null ? null : salePrice(oldCost, catPercent),
+        newSalePrice: salePrice(row.costPrice, catPercent),
       });
     }
   }
@@ -190,20 +189,19 @@ export async function apply(db: Db, rows: Row[], userId: string): Promise<Report
   return rep;
 }
 
-async function ensureInverterCategory(db: Db): Promise<{ id: string; markup: number }> {
+async function ensureInverterCategory(db: Db): Promise<{ id: string }> {
   const sel = await db.query(
-    `SELECT id, markup FROM device_categories
+    `SELECT id FROM device_categories
      WHERE spec_type = 'inverter' AND deleted_at IS NULL
      ORDER BY created_at, id LIMIT 1`,
   );
-  if (sel.rows.length > 0) return { id: sel.rows[0].id, markup: Number(sel.rows[0].markup) };
+  if (sel.rows.length > 0) return { id: sel.rows[0].id };
   const ins = await db.query(
-    `INSERT INTO device_categories (name_vi, name_en, en_status, spec_type, markup)
-     VALUES ('Biến tần', 'Inverter', 'ok', 'inverter', $1)
-     RETURNING id, markup`,
-    [DEFAULT_INVERTER_MARKUP],
+    `INSERT INTO device_categories (name_vi, name_en, en_status, spec_type)
+     VALUES ('Biến tần', 'Inverter', 'ok', 'inverter')
+     RETURNING id`,
   );
-  return { id: ins.rows[0].id, markup: Number(ins.rows[0].markup) };
+  return { id: ins.rows[0].id };
 }
 
 // Finds a brand ignoring case/accents (creating it if needed) and returns its id and stored name.
