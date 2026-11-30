@@ -64,7 +64,7 @@ export function compose(inverterType: string, brand: string, powerKw: number, co
   };
 }
 
-const enTypeMap: Record<string, string> = { "hòa lưới": "On-grid", "hoà lưới": "On-grid", hybrid: "Hybrid", "off-grid": "Off-grid" };
+const enTypeMap: Record<string, string> = { "hòa lưới": "On-grid", "hoà lưới": "On-grid", hybrid: "Hybrid", "off-grid": "Off-grid", "hybrid tích hợp pin": "All-in-One Hybrid", "all-in-one": "All-in-One Hybrid" };
 const enPhaseMap: Record<string, string> = {
   "1 pha": "1-phase",
   "3 pha": "3-phase",
