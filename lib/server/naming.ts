@@ -14,7 +14,10 @@ function typeKey(t: string): string {
   return clean(t).toLowerCase();
 }
 
+const ALL_IN_ONE_KEYS = ["hybrid tích hợp pin", "all-in-one", "all in one"];
+
 export function typeVi(t: string): string {
+  if (ALL_IN_ONE_KEYS.includes(typeKey(t))) return "Hybrid tích hợp pin";
   switch (typeKey(t)) {
     case "hòa lưới":
     case "hoà lưới":
@@ -32,6 +35,7 @@ export function typeVi(t: string): string {
 }
 
 export function typeEn(t: string): string {
+  if (ALL_IN_ONE_KEYS.includes(typeKey(t))) return "All-in-One Hybrid";
   switch (typeKey(t)) {
     case "hòa lưới":
     case "hoà lưới":
@@ -75,4 +79,22 @@ export function autoShortDesc(inverterType: string, phase: string, powerKw: numb
   const enType = enTypeMap[inverterType.toLowerCase()] ?? inverterType;
   const enPhase = enPhaseMap[phase.toLowerCase()] ?? phase;
   return [vi, `${enType} · ${enPhase} · ${p} kW`];
+}
+
+const decimalVi = (n: number) => String(n).replaceAll(".", ",");
+
+export function composeBattery(capacityKwh: number, brand: string, code: string): { vi: string; en: string } {
+  const c = String(capacityKwh);
+  return {
+    vi: join("Pin lưu trữ", brand, decimalVi(capacityKwh) + "kWh", code),
+    en: join("Energy Storage Battery", brand, c + "kWh", code),
+  };
+}
+
+// The short description filled in for a battery when the admin leaves it empty.
+export function batteryShortDesc(batteryType: string, capacityKwh: number, voltageV: number): [string, string] {
+  return [
+    `${batteryType} · ${decimalVi(capacityKwh)} kWh · ${decimalVi(voltageV)} V`,
+    `${batteryType} · ${capacityKwh} kWh · ${voltageV} V`,
+  ];
 }
