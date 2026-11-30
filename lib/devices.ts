@@ -8,7 +8,7 @@ export interface DeviceCategory {
   nameEn: string;
   enStatus?: EnStatus;
   specType?: string;
-  markup?: number;
+  markup?: number; // percent of cost price, admin only
   deviceCount?: number;
   createdAt?: string;
 }

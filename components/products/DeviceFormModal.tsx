@@ -5,6 +5,7 @@ import { X, Upload, AlertTriangle, Languages, Plus } from "lucide-react";
 import { Brand, Device, DeviceCategory, formatPrice, formatVnd } from "@/lib/devices";
 import { ApiError, ApiWarning, apiRequest } from "@/lib/api";
 import { composeInverterName } from "@/lib/inverterName";
+import { salePrice } from "@/lib/pricing";
 import { resizeImage } from "@/lib/resizeImage";
 import { uploadImage } from "@/lib/uploadImage";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
@@ -322,7 +323,7 @@ export default function DeviceFormModal({
   const trimmedCost = form.costPrice.trim();
   const validCost = trimmedCost !== "" && /^\d+$/.test(trimmedCost) ? Number(trimmedCost) : null;
   const estimatedSale =
-    validCost !== null && categoryMarkup !== undefined ? validCost + categoryMarkup : null;
+    validCost !== null && categoryMarkup !== undefined ? salePrice(validCost, categoryMarkup) : null;
 
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -439,18 +440,18 @@ export default function DeviceFormModal({
                         : formatVnd(estimatedSale)}
                     </span>{" "}
                     <span className="text-stone-500">
-                      (= giá nhập {formatVnd(validCost!)} + khoản cộng {formatVnd(categoryMarkup)})
+                      (= giá nhập {formatVnd(validCost!)} + {categoryMarkup}%, làm tròn lên hàng chục ngàn)
                     </span>
                   </>
                 ) : categoryMarkup === undefined ? (
                   <span className="text-stone-500">
                     {selectedCategory
                       ? "Đang tải khoản cộng danh mục..."
-                      : "Chọn danh mục để xem giá bán dự kiến (= giá nhập + khoản cộng)."}
+                      : "Chọn danh mục để xem giá bán dự kiến (= giá nhập + khoản cộng %, làm tròn lên hàng chục ngàn)."}
                   </span>
                 ) : (
                   <span className="text-stone-500">
-                    Chưa nhập giá → hiển thị &quot;Liên hệ báo giá&quot; (khoản cộng danh mục hiện tại: {formatVnd(categoryMarkup)})
+                    Chưa nhập giá → hiển thị &quot;Liên hệ báo giá&quot; (khoản cộng danh mục hiện tại: {categoryMarkup}%)
                   </span>
                 )}
               </div>

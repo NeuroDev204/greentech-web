@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Trash2, X, Check, AlertTriangle, Languages } from "lucide-react";
-import { DeviceCategory, formatVnd } from "@/lib/devices";
+import { DeviceCategory } from "@/lib/devices";
 import { ApiError, ApiResult, apiRequest } from "@/lib/api";
 import { useFocusTrap } from "@/components/products/useFocusTrap";
 import { useNotify } from "@/components/ui/NotifyProvider";
@@ -21,7 +21,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 export default function CategoryManagerModal({ open, categories, onClose, onChanged }: Props) {
   const notify = useNotify();
   const [newVi, setNewVi] = useState("");
-  const [newMarkup, setNewMarkup] = useState("0");
+  const [newMarkup, setNewMarkup] = useState("20");
   const [newSpecType, setNewSpecType] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [editVi, setEditVi] = useState("");
@@ -37,7 +37,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   useEffect(() => {
     if (!open) return;
     setNewVi("");
-    setNewMarkup("0");
+    setNewMarkup("20");
     setNewSpecType("");
     setEditId(null);
     setFieldError("");
@@ -115,22 +115,21 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
 
   const parseMarkup = (raw: string): number | null => {
     const s = raw.trim();
-    if (!/^\d+$/.test(s)) return null;
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
     const n = Number(s);
-    if (!Number.isSafeInteger(n) || n < 0 || n > 1_000_000_000_000) return null;
-    return n;
+    return n >= 0 && n <= 1000 ? n : null;
   };
 
   const confirmMarkupChange = (c: DeviceCategory, nextMarkup: number): boolean => {
     const count = c.deviceCount ?? 0;
     if (c.markup === undefined) {
       return confirm(
-        `Đặt khoản cộng của danh mục "${c.nameVi}" thành ${formatVnd(nextMarkup)}? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
+        `Đặt khoản cộng của danh mục "${c.nameVi}" thành ${nextMarkup}%? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
       );
     }
     if (c.markup === nextMarkup) return true;
     return confirm(
-      `Đổi khoản cộng của danh mục "${c.nameVi}" từ ${formatVnd(c.markup)} thành ${formatVnd(nextMarkup)}? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
+      `Đổi khoản cộng của danh mục "${c.nameVi}" từ ${c.markup}% thành ${nextMarkup}%? Thao tác này sẽ thay đổi giá bán của tất cả ${count} thiết bị trong danh mục.`,
     );
   };
 
@@ -138,7 +137,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
     e.preventDefault();
     const markup = parseMarkup(newMarkup);
     if (markup === null) {
-      setFieldError("Khoản cộng phải là số nguyên không âm.");
+      setFieldError("Khoản cộng phải từ 0 đến 1000 (%), tối đa 2 chữ số thập phân.");
       return;
     }
     run(async () => {
@@ -148,7 +147,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
         body: JSON.stringify({ nameVi: newVi.trim(), specType: newSpecType, markup }),
       });
       setNewVi("");
-      setNewMarkup("0");
+      setNewMarkup("20");
       setNewSpecType("");
       afterSave(res, "Đã thêm danh mục.");
     });
@@ -163,7 +162,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
     if (c.markup !== undefined || raw !== "") {
       const markup = parseMarkup(raw);
       if (markup === null) {
-        setFieldError("Khoản cộng phải là số nguyên không âm.");
+        setFieldError("Khoản cộng phải từ 0 đến 1000 (%), tối đa 2 chữ số thập phân.");
         return;
       }
       if (!confirmMarkupChange(c, markup)) return;
@@ -183,7 +182,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
   const saveMarkupRow = (c: DeviceCategory) => {
     const markup = parseMarkup(markupDrafts[c._id] ?? "");
     if (markup === null) {
-      setFieldError("Khoản cộng phải là số nguyên không âm.");
+      setFieldError("Khoản cộng phải từ 0 đến 1000 (%), tối đa 2 chữ số thập phân.");
       return;
     }
     if (!confirmMarkupChange(c, markup)) return;
@@ -218,7 +217,7 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
         </div>
         <div className="p-8 space-y-5 max-h-[82vh] overflow-y-auto">
           <p className="text-[12px] text-stone-500">
-            Chỉ cần nhập tên tiếng Việt — hệ thống tự dịch sang tiếng Anh. Khoản cộng (VNĐ) được cộng vào giá nhập để tính giá bán toàn danh mục.
+            Chỉ cần nhập tên tiếng Việt — hệ thống tự dịch sang tiếng Anh. Khoản cộng (%) được cộng vào giá nhập, rồi làm tròn lên hàng chục ngàn để ra giá bán toàn danh mục.
           </p>
           {categories.length === 0 && <p className="text-xs text-stone-400">Chưa có danh mục nào. Hãy tạo danh mục trước khi thêm thiết bị.</p>}
           <ul className="divide-y divide-stone-100">
@@ -241,13 +240,13 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                     />
                     <div className="flex items-center gap-1.5">
                       <label htmlFor={"cat-edit-markup-" + c._id} className="text-[11px] font-bold text-stone-500 whitespace-nowrap">
-                        Khoản cộng:
+                        Khoản cộng (%):
                       </label>
                       <input
                         id={"cat-edit-markup-" + c._id}
                         type="number"
                         min={0}
-                        step={1}
+                        step={0.01}
                         placeholder={c.markup === undefined ? "Giữ nguyên" : undefined}
                         className={inputCls + " w-36"}
                         value={editMarkup}
@@ -301,13 +300,13 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
                   </div>
                   <div className="flex items-center gap-1.5">
                     <label htmlFor={"cat-markup-" + c._id} className="text-[11px] font-semibold text-stone-500 whitespace-nowrap">
-                      Khoản cộng
+                      Khoản cộng (%)
                     </label>
                     <input
                       id={"cat-markup-" + c._id}
                       type="number"
                       min={0}
-                      step={1}
+                      step={0.01}
                       disabled={busy}
                       placeholder={c.markup === undefined ? "—" : undefined}
                       value={draftVal}
@@ -375,14 +374,14 @@ export default function CategoryManagerModal({ open, categories, onClose, onChan
               <input
                 type="number"
                 min={0}
-                step={1}
+                step={0.01}
                 className={inputCls + " w-36"}
                 value={newMarkup}
                 onChange={(e) => {
                   setNewMarkup(e.target.value);
                   setFieldError("");
                 }}
-                placeholder="Khoản cộng (VNĐ)"
+                placeholder="Khoản cộng (%)"
                 aria-label="Khoản cộng danh mục mới"
               />
               <button type="submit" disabled={busy || !newVi.trim()} className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 rounded-xl cursor-pointer transition-all">
