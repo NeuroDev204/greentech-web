@@ -14,6 +14,7 @@ export const translations: Translations = {
   navSolutions: ["Giải pháp",     "Solutions"],
   navAbout:     ["Về chúng tôi",  "About"],
   navContact:   ["Liên hệ",       "Contact"],
+  navTerms:     ["Điều khoản",    "Terms"],
   navCta:       ["Tư vấn ngay",   "Get a Quote"],
 
   /* HERO */

@@ -20,6 +20,7 @@ export default function Navbar() {
     { href: "/solutions", key: "navSolutions" },
     { href: "/about",     key: "navAbout" },
     { href: "/contact",   key: "navContact" },
+    { href: "/terms",     key: "navTerms" },
   ];
 
   const isActive = (href: string) =>
@@ -51,7 +52,7 @@ export default function Navbar() {
               <Link
                 href={href}
                 className={`
-                  relative px-4 py-2 text-[15px] font-medium rounded-full transition-colors
+                  relative px-3 xl:px-4 py-2 text-[14px] xl:text-[15px] font-medium rounded-full whitespace-nowrap transition-colors
                   ${isActive(href)
                     ? "text-white bg-green-600 shadow-sm"
                     : "text-stone-500 hover:text-stone-800 hover:bg-white/70"
